@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/models.dart';
+import '../core/notifications.dart';
+import '../core/providers.dart';
+import '../core/validators.dart';
+import '../widgets/common.dart';
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Settings')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Panel(
+          padding: const EdgeInsets.all(16),
+          child: AsyncView(ref.watch(profileProvider), builder: (p) => _BusinessForm(p)),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.logout),
+          label: const Text('Sign out'),
+          onPressed: () async {
+            await ReminderNotifications.instance.clear();
+            await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+class _BusinessForm extends ConsumerStatefulWidget {
+  const _BusinessForm(this.profile);
+  final Profile profile;
+  @override
+  ConsumerState<_BusinessForm> createState() => _BusinessFormState();
+}
+
+class _BusinessFormState extends ConsumerState<_BusinessForm> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.profile.businessName);
+  late final _phone = TextEditingController(text: widget.profile.phone);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final phone = Validate.cleanMobile(_phone.text);
+    await runWrite(context, ref, (api) => api.updateProfile(_name.text.trim(), phone.isEmpty ? null : phone), done: 'Business details saved');
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Business details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 14),
+        LabeledField(
+          'Business name',
+          child: TextFormField(
+            controller: _name,
+            maxLength: 80,
+            decoration: const InputDecoration(counterText: '', helperText: 'Shown on statements and reminders'),
+            validator: (v) => Validate.required(v, 'Enter your business name'),
+          ),
+        ),
+        LabeledField(
+          'Business phone (optional)',
+          child: TextFormField(controller: _phone, keyboardType: TextInputType.phone, validator: Validate.optionalMobile),
+        ),
+        SubmitButton(label: 'Save', busy: _busy, onPressed: _save),
+      ],
+    ),
+  );
+}

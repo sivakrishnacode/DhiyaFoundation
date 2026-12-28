@@ -1,0 +1,28 @@
+{
+  "name": "dhiya-ledger",
+  "private": true,
+  "packageManager": "npm@11.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@dhiya/web",
+    "dev:lan": "node scripts/local.mjs --lan npm run dev -w @dhiya/web -- -H 0.0.0.0",
+    "build": "turbo run build --filter=@dhiya/web",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "dev:local": "node scripts/local.mjs npm run dev -w @dhiya/web",
+    "test:e2e": "node scripts/local.mjs npm run e2e -w @dhiya/web"
+  },
+  "devDependencies": {
+    "turbo": "^2"
+  }
+}

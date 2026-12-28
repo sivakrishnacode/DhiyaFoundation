@@ -1,0 +1,10 @@
+{
+  "name": "@dhiya/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit", "test": "vitest run" },
+  "dependencies": { "@supabase/supabase-js": "^2.121.0", "zod": "^4.6.7" },
+  "devDependencies": { "typescript": "^5.9", "vitest": "^5.1.2" }
+}

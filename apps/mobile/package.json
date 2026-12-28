@@ -1,0 +1,9 @@
+{
+  "name": "@dhiya/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "flutter analyze",
+    "test": "flutter test"
+  }
+}

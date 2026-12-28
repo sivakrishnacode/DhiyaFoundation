@@ -1,0 +1,92 @@
+export type TxnType = 'credit' | 'debit';
+export type TxnSource = 'entry' | 'payment';
+export type PaymentMode = 'cash' | 'upi' | 'bank_transfer' | 'other';
+export type ReminderStatus = 'pending' | 'completed' | 'overdue';
+
+export interface Customer {
+  id: string;
+  code: string;
+  name: string;
+  mobile: string;
+  address: string;
+  email: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  total_credit: number;
+  total_debit: number;
+  total_received: number;
+  /** debit - credit. Positive: the customer owes you. Negative: paid in advance. */
+  balance: number;
+  last_transaction_at: string | null;
+}
+
+export interface LedgerEntry {
+  id: string;
+  customer_id: string;
+  type: TxnType;
+  source: TxnSource;
+  amount: number;
+  occurred_at: string;
+  payment_mode: PaymentMode | null;
+  reference: string | null;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+  running_balance: number;
+}
+
+export interface Reminder {
+  id: string;
+  customer_id: string;
+  customer_name: string;
+  customer_mobile: string;
+  description: string;
+  amount: number | null;
+  due_at: string;
+  completed_at: string | null;
+  created_at: string;
+  status: ReminderStatus;
+}
+
+export interface Statement {
+  customer: Customer;
+  business: { name: string; phone: string | null } | null;
+  from: string | null;
+  to: string | null;
+  opening_balance: number;
+  total_debit: number;
+  total_credit: number;
+  total_received: number;
+  closing_balance: number;
+  entries: LedgerEntry[];
+}
+
+export interface DashboardSummary {
+  total_customers: number;
+  active_customers: number;
+  total_credit: number;
+  total_debit: number;
+  total_outstanding: number;
+  total_advance: number;
+  payments_received: number;
+  pending_customers: number;
+  upcoming_reminders: number;
+  overdue_reminders: number;
+}
+
+export interface AuditEntry {
+  id: number;
+  entity: 'customer' | 'transaction' | 'reminder';
+  entity_id: string;
+  action: 'created' | 'updated' | 'deleted';
+  old_data: Record<string, unknown> | null;
+  new_data: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface Profile {
+  id: string;
+  business_name: string;
+  phone: string | null;
+}

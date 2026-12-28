@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": ["PATH", "HOME", "ANDROID_HOME", "PUB_CACHE"],
+  "tasks": {
+    "dev": { "cache": false, "persistent": true },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*", "R2_*"]
+    },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": {}
+  }
+}
