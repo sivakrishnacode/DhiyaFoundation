@@ -24,6 +24,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos of bills to keep with a customer.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Choose a customer from your contacts.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Add bill photos to a customer.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

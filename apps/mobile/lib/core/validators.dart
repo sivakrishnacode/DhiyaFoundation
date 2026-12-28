@@ -2,6 +2,14 @@
 abstract final class Validate {
   static String? name(String? v) => (v ?? '').trim().isEmpty ? 'Enter the customer name' : null;
   static String cleanMobile(String v) => v.replaceAll(RegExp(r'[\s()-]'), '');
+
+  /// A number from the phone's contacts. +91, 0091 and a leading 0 are dropped from
+  /// Indian numbers, so one person is not saved twice under two spellings.
+  static String contactMobile(String v) {
+    final kept = v.replaceAll(RegExp(r'[^0-9+]'), '');
+    return RegExp(r'^(?:\+91|0091|91|0)?([6-9][0-9]{9})$').firstMatch(kept)?[1] ?? kept;
+  }
+
   static String? mobile(String? v) =>
       RegExp(r'^\+?[0-9]{8,15}$').hasMatch(cleanMobile(v ?? '')) ? null : 'Enter a valid mobile number';
   static String? optionalMobile(String? v) => (v ?? '').trim().isEmpty ? null : mobile(v);

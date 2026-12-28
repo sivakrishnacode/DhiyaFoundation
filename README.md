@@ -16,6 +16,8 @@ supabase          Schema, security rules, ledger logic and database tests
 - **Debit** is "you gave", **credit** is "you got". Balance = debit - credit, so a positive balance is owed to you.
 - **A payment is a credit entry** marked as a payment. It appears in the ledger, transactions and payments at once.
 - **Deletes are soft.** Rows leave every screen and total, and stay in the audit history.
+- **Photos and PDFs** added to a customer in the mobile app are in a private Supabase Storage bucket. The web app does
+  not show them.
 - **Dates use Indian time** (Asia/Kolkata) on every device.
 - **PDFs come from one place**, `GET /api/customers/:id/statement`. The browser sends its cookie and the mobile app
   sends its access token.

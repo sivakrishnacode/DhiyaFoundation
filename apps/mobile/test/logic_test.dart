@@ -1,3 +1,4 @@
+import 'package:dhiya_ledger/core/files.dart';
 import 'package:dhiya_ledger/core/format.dart';
 import 'package:dhiya_ledger/core/models.dart';
 import 'package:dhiya_ledger/core/validators.dart';
@@ -36,6 +37,19 @@ void main() {
     expect(Validate.mobile('12'), isNotNull);
     expect(Validate.optionalEmail(''), isNull);
     expect(Validate.optionalEmail('nope'), isNotNull);
+  });
+
+  test('numbers from contacts are saved in one form', () {
+    for (final v in ['98765 43210', '+91 98765-43210', '0091 9876543210', '919876543210', '09876543210', '+91\u00a098765\u00a043210']) {
+      expect(Validate.contactMobile(v), '9876543210', reason: v);
+    }
+    expect(Validate.contactMobile('+65 9123 4567'), '+6591234567');
+  });
+
+  test('only photos and PDFs can be attached', () {
+    expect(mimeTypeFor('Bill 1.JPG'), 'image/jpeg');
+    expect(mimeTypeFor('a.b.pdf'), 'application/pdf');
+    expect(mimeTypeFor('app.exe'), isNull);
   });
 
   test('month totals have no float drift', () {

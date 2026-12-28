@@ -84,6 +84,18 @@ class Reminder {
   bool get isDone => status == ReminderStatus.completed;
 }
 
+class Attachment {
+  Attachment.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as String,
+      customerId = j['customer_id'] as String,
+      name = j['name'] as String,
+      mimeType = j['mime_type'] as String,
+      createdAt = _t(j['created_at'])!;
+  final String id, customerId, name, mimeType;
+  final DateTime createdAt;
+  bool get isPdf => mimeType == 'application/pdf';
+}
+
 class Statement {
   Statement.fromJson(Map<String, dynamic> j)
     : opening = _d(j['opening_balance']),

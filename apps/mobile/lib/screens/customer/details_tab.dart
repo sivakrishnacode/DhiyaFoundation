@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../attachment_widgets.dart';
 import '../customer_form.dart';
 import 'audit_list.dart';
 
@@ -83,6 +84,10 @@ class DetailsTab extends ConsumerWidget {
           ),
         ],
       ),
+      const SizedBox(height: 24),
+      const Text('Photos and PDFs', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 10),
+      AttachmentsPanel(c.id),
       const SizedBox(height: 24),
       const Text('History', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
       const SizedBox(height: 10),

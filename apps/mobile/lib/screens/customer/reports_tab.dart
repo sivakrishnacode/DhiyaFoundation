@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/api.dart';
+import '../../core/files.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
@@ -41,8 +42,9 @@ class _ReportsTabState extends ConsumerState<ReportsTab> with AutomaticKeepAlive
   @override
   bool get wantKeepAlive => true;
 
-  /// The system sheet covers saving to files, WhatsApp, email and printing.
-  Future<void> _export(BuildContext button) async {
+  /// Downloads to a place the user picks, or opens the system sheet for WhatsApp, email and printing.
+  Future<void> _export(BuildContext button, {required bool download}) async {
+    if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     // iPads need to know where the share sheet points.
@@ -52,6 +54,13 @@ class _ReportsTabState extends ConsumerState<ReportsTab> with AutomaticKeepAlive
       final c = widget.customer;
       final name = '${c.code}-${_kind.name}.pdf';
       final bytes = await ref.read(apiProvider).statementPdf(c.id, _kind, _from, _to);
+      if (download) {
+        if (await saveToDevice(name, 'application/pdf', bytes)) {
+          messenger.showSnackBar(const SnackBar(content: Text('PDF saved to your phone')));
+        }
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       final XFile file;
       if (kIsWeb) {
         file = XFile.fromData(bytes, mimeType: 'application/pdf', name: name);
@@ -102,7 +111,16 @@ class _ReportsTabState extends ConsumerState<ReportsTab> with AutomaticKeepAlive
           ],
         ),
         const SizedBox(height: 12),
-        Builder(builder: (button) => SubmitButton(label: 'Export and share PDF', busy: _busy, onPressed: () => _export(button))),
+        Builder(builder: (button) => SubmitButton(label: 'Download PDF', busy: _busy, onPressed: () => _export(button, download: true))),
+        const SizedBox(height: 8),
+        Builder(
+          builder: (button) => OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.share_outlined, size: 18),
+            label: const Text('Share PDF'),
+            onPressed: _busy ? null : () => _export(button, download: false),
+          ),
+        ),
         const SizedBox(height: 16),
         AsyncView(statement, builder: (s) => _Preview(_kind, s)),
       ],

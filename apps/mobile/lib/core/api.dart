@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'files.dart';
 import 'format.dart';
 import 'models.dart';
 
@@ -30,6 +31,9 @@ String friendlyError(Object e) {
       'P0001' || 'P0002' => e.message,
       _ => 'Something went wrong. Try again.',
     };
+  }
+  if (e is StorageException) {
+    return e.statusCode == '413' ? 'This file is too large. Use files up to 10 MB.' : 'The file could not be sent or opened. Try again.';
   }
   if (e is AuthRetryableFetchException || e is http.ClientException) return _offline;
   if (e is AuthException) return e.message;
@@ -131,6 +135,44 @@ class Api {
   Future<void> updateReminder(String id, Map<String, Object?> values) =>
       db.from('reminders').update(values).eq('id', id).select('id').single();
   Future<void> deleteReminder(String id) => db.rpc<void>('delete_reminder', params: {'p_id': id});
+
+  StorageFileApi get _files => db.storage.from('attachments');
+  String _path(String customerId, String id) => '${db.auth.currentUser!.id}/$customerId/$id';
+
+  Future<List<Attachment>> attachments(String customerId) async => [
+    for (final r in await db.from('attachments').select().eq('customer_id', customerId).order('created_at', ascending: false))
+      Attachment.fromJson(r),
+  ];
+
+  /// Safe to repeat: a file or row that an earlier attempt saved counts as success.
+  Future<void> uploadAttachment(String customerId, PickedFile f) async {
+    try {
+      await _files.uploadBinary(_path(customerId, f.id), f.bytes, fileOptions: FileOptions(contentType: f.mimeType));
+    } on StorageException catch (e) {
+      if (e.statusCode != '409') rethrow;
+    }
+    try {
+      await db.from('attachments').insert({
+        'id': f.id,
+        'customer_id': customerId,
+        'name': f.name,
+        'mime_type': f.mimeType,
+        'size_bytes': f.bytes.length,
+      });
+    } on PostgrestException catch (e) {
+      if (!_isDuplicate(e, 'attachments_pkey')) rethrow;
+    }
+  }
+
+  Future<Uint8List> downloadAttachment(Attachment a) => _files.download(_path(a.customerId, a.id));
+
+  /// A link for opening the file in another app. It stops working after 10 minutes.
+  Future<Uri> attachmentUrl(Attachment a) async => Uri.parse(await _files.createSignedUrl(_path(a.customerId, a.id), 600));
+
+  Future<void> deleteAttachment(Attachment a) async {
+    await _files.remove([_path(a.customerId, a.id)]);
+    await db.from('attachments').delete().eq('id', a.id);
+  }
 
   Future<Statement> statement(String customerId, DateTime? from, DateTime? to) async => Statement.fromJson(
     await db.rpc<Map<String, dynamic>>(
