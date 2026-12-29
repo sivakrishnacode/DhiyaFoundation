@@ -2,22 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/files.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/validators.dart';
 import '../../widgets/common.dart';
+import '../attachment_widgets.dart';
 import 'audit_list.dart';
 
-enum EntryKind { debit, credit, payment }
-
 class EntryForm extends ConsumerStatefulWidget {
-  const EntryForm({super.key, required this.customerId, required this.kind, this.entry, this.pending = 0});
+  const EntryForm({super.key, required this.customerId, required this.isCredit, this.entry});
   final String customerId;
-  final EntryKind kind;
+  final bool isCredit;
   final LedgerEntry? entry;
-  final double pending;
   @override
   ConsumerState<EntryForm> createState() => _EntryFormState();
 }
@@ -31,43 +30,42 @@ class _EntryFormState extends ConsumerState<EntryForm> with SheetForm {
       final a => a == a.roundToDouble() ? a.toStringAsFixed(0) : a.toStringAsFixed(2),
     },
   );
-  late final _reference = TextEditingController(text: widget.entry?.reference);
   late final _notes = TextEditingController(text: widget.entry?.notes);
   late DateTime _at = widget.entry?.occurredAt ?? DateTime.now();
-  late PaymentMode? _mode = widget.entry?.mode ?? (_isPayment ? PaymentMode.cash : null);
-  late bool _isCredit = widget.entry?.isCredit ?? widget.kind != EntryKind.debit;
-  bool get _isPayment => widget.kind == EntryKind.payment;
+  late bool _isCredit = widget.isCredit;
+  final _files = <PickedFile>[];
+
+  // Set once the entry is saved, so a retry after a failed upload edits it instead.
+  late String? _savedId = widget.entry?.id;
 
   @override
   void dispose() {
     _amount.dispose();
-    _reference.dispose();
     _notes.dispose();
     super.dispose();
   }
 
   void _save() {
-    final reference = _reference.text.trim();
     final values = {
       'type': _isCredit ? 'credit' : 'debit',
       // Sent as text so the amount never passes through floating point.
       'amount': Validate.cleanAmount(_amount.text),
       'occurred_at': _at.toUtc().toIso8601String(),
-      'payment_mode': _mode?.value,
-      'reference': reference.isEmpty ? null : reference,
       'notes': _notes.text.trim(),
     };
-    final existing = widget.entry;
-    submit<void>(
-      (api) => existing != null
-          ? api.updateEntry(existing.id, values)
-          : api.createEntry({...values, 'customer_id': widget.customerId, 'source': _isPayment ? 'payment' : 'entry'}, _requestId),
-      done: existing != null
-          ? 'Changes saved'
-          : _isPayment
-          ? 'Payment recorded'
-          : 'Entry saved',
-    );
+    submit<void>((api) async {
+      if (_savedId case final id?) {
+        await api.updateEntry(id, values);
+      } else {
+        final revision = ref.read(revisionProvider.notifier);
+        _savedId = await api.createEntry({...values, 'customer_id': widget.customerId, 'source': 'entry'}, _requestId);
+        revision.bump();
+      }
+      for (final f in [..._files]) {
+        await api.uploadAttachment(widget.customerId, f, entryId: _savedId);
+        _files.remove(f);
+      }
+    }, done: widget.entry != null ? 'Changes saved' : 'Entry saved');
   }
 
   @override
@@ -76,7 +74,8 @@ class _EntryFormState extends ConsumerState<EntryForm> with SheetForm {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.entry != null && !_isPayment)
+        // Payments recorded earlier always stay a credit.
+        if (widget.entry != null && !widget.entry!.isPayment)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: SegmentedButton<bool>(
@@ -96,44 +95,18 @@ class _EntryFormState extends ConsumerState<EntryForm> with SheetForm {
             autofocus: widget.entry == null,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, fontFeatures: tabularFigures),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              prefixText: '₹ ',
-              helperText: _isPayment && widget.entry == null && widget.pending > 0 ? '${formatMoney(widget.pending)} is pending' : null,
-            ),
+            decoration: const InputDecoration(prefixText: '₹ '),
             validator: Validate.amount,
           ),
         ),
         LabeledField('Date and time', child: DateTimeField(value: _at, onChanged: (v) => setState(() => _at = v))),
+        FileField(_files, enabled: !saving, onChanged: () => setState(() {})),
         LabeledField(
-          _isPayment ? 'Payment mode' : 'Payment mode (optional)',
-          child: Wrap(
-            spacing: 8,
-            children: [
-              for (final m in PaymentMode.values)
-                ChoiceChip(
-                  label: Text(m.label),
-                  selected: _mode == m,
-                  backgroundColor: AppColors.canvas,
-                  onSelected: (on) => setState(() => _mode = on || _isPayment ? m : null),
-                ),
-            ],
-          ),
-        ),
-        if (_isPayment || widget.entry?.reference != null)
-          LabeledField(
-            'Reference / UTR number (optional)',
-            child: TextFormField(controller: _reference, maxLength: 64, autocorrect: false, decoration: const InputDecoration(counterText: '')),
-          ),
-        LabeledField(
-          _isPayment ? 'Payment notes (optional)' : 'Description (optional)',
+          'Description (optional)',
           child: TextFormField(controller: _notes, maxLength: 500, minLines: 1, maxLines: 3, decoration: const InputDecoration(counterText: '')),
         ),
         saveButton(
-          widget.entry != null
-              ? 'Save changes'
-              : _isPayment
-              ? 'Record payment'
-              : 'Save entry',
+          widget.entry != null ? 'Save changes' : 'Save entry',
           _save,
           color: widget.entry != null
               ? null
@@ -171,9 +144,10 @@ class _EntryDetails extends ConsumerWidget {
       const SizedBox(height: 10),
       for (final (label, value) in [
         ('Date and time', formatDateTime(e.occurredAt)),
-        ('Payment mode', e.mode?.label ?? '-'),
-        ('Reference / UTR', e.reference ?? '-'),
-        ('Notes', e.notes.isEmpty ? '-' : e.notes),
+        // Only entries recorded before these fields were removed have them.
+        if (e.mode != null) ('Payment mode', e.mode!.label),
+        if (e.reference != null) ('Reference / UTR', e.reference!),
+        ('Description', e.notes.isEmpty ? '-' : e.notes),
         ('Balance after', formatMoney(e.runningBalance)),
       ]) ...[
         Padding(
@@ -189,6 +163,10 @@ class _EntryDetails extends ConsumerWidget {
         ),
         const Divider(),
       ],
+      const SizedBox(height: 14),
+      const Text('Photos and PDFs', style: TextStyle(fontWeight: FontWeight.w600)),
+      AttachmentsPanel(e.customerId, entryId: e.id),
+      const Divider(),
       if (ref.watch(entryAuditProvider(e.id)).value case final items? when items.isNotEmpty)
         ExpansionTile(
           title: const Text('Change history'),
@@ -231,11 +209,7 @@ class _EntryDetails extends ConsumerWidget {
                   child: EntryForm(
                     customerId: e.customerId,
                     entry: e,
-                    kind: e.isPayment
-                        ? EntryKind.payment
-                        : e.isCredit
-                        ? EntryKind.credit
-                        : EntryKind.debit,
+                    isCredit: e.isCredit,
                   ),
                 );
               },

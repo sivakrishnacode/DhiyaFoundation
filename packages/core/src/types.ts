@@ -8,8 +8,7 @@ export interface Customer {
   code: string;
   name: string;
   mobile: string;
-  address: string;
-  email: string | null;
+  description: string;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -34,6 +33,16 @@ export interface LedgerEntry {
   created_at: string;
   updated_at: string;
   running_balance: number;
+}
+
+export interface Attachment {
+  id: string;
+  customer_id: string;
+  /** The ledger entry the file was added to, if any. */
+  transaction_id: string | null;
+  name: string;
+  mime_type: string;
+  created_at: string;
 }
 
 export interface Reminder {

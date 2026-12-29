@@ -24,9 +24,9 @@ void main() {
     await api.updateProfile('Dart & Co', '9000000001');
     expect((await api.profile()).phone, '9000000001');
 
-    final id = await api.createCustomer({'name': 'Ravi 100%', 'mobile': '9876543210', 'address': '', 'email': null});
+    final id = await api.createCustomer({'name': 'Ravi 100%', 'mobile': '9876543210', 'description': 'Rice shop'});
     await expectLater(
-      api.createCustomer({'name': 'Dup', 'mobile': '9876543210', 'address': '', 'email': null}),
+      api.createCustomer({'name': 'Dup', 'mobile': '9876543210', 'description': ''}),
       throwsA(predicate((Object e) => friendlyError(e).contains('mobile number'))),
     );
     Future<int> count(String search) async =>
@@ -40,8 +40,8 @@ void main() {
       'customer_id': id, 'type': 'debit', 'source': 'entry', 'amount': '1500.50',
       'occurred_at': DateTime.now().toUtc().toIso8601String(), 'payment_mode': null, 'reference': null, 'notes': 'Rice',
     };
-    await api.createEntry(debit, request);
-    await api.createEntry(debit, request); // a retry must not add a second row
+    final entryId = await api.createEntry(debit, request);
+    expect(await api.createEntry(debit, request), entryId, reason: 'a retry must not add a second row');
     final payment = {...debit, 'type': 'credit', 'source': 'payment', 'amount': '500', 'payment_mode': 'upi', 'reference': 'UTR1'};
     await api.createEntry(payment, const Uuid().v4());
     await expectLater(
@@ -54,10 +54,9 @@ void main() {
     await other.db.auth.signInWithPassword(email: email, password: 'correct-horse-9');
     expect((await other.customer(id))!.balance, 1000.5);
 
-    EntryQuery q({String type = 'all', bool payments = false}) =>
-        (customerId: id, type: type, paymentsOnly: payments, from: null, to: null);
+    EntryQuery q({String type = 'all'}) => (customerId: id, type: type, from: null, to: null);
     expect((await api.entries(q())).total, 2);
-    expect((await api.entries(q(payments: true))).rows.single.reference, 'UTR1');
+    expect((await api.entries(q(type: 'credit'))).rows.single.reference, 'UTR1');
     final entry = (await api.entries(q(type: 'debit'))).rows.single;
     await api.updateEntry(entry.id, {'amount': '2000'});
     expect((await api.audit(entityId: entry.id)).map((a) => a.action), ['updated', 'created']);

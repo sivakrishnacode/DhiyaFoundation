@@ -8,13 +8,12 @@ import { getApi } from '@/lib/client';
 import { Badge, Empty, LoadError, Skeleton, balanceTone, buttonClass } from '../ui';
 import { Details } from './details';
 import { Ledger } from './ledger';
-import { Payments } from './payments';
 import { Reminders } from './reminders';
 import { Reports } from './reports';
 import { TABS, type Tab } from './tabs';
 import { Transactions } from './transactions';
 
-const PANELS = { details: Details, ledger: Ledger, transactions: Transactions, payments: Payments, reminders: Reminders, reports: Reports };
+const PANELS = { details: Details, ledger: Ledger, transactions: Transactions, reminders: Reminders, reports: Reports };
 
 export function CustomerProfile({ id, initialTab }: { id: string; initialTab: Tab }) {
   const [tab, setTab] = useState(initialTab);

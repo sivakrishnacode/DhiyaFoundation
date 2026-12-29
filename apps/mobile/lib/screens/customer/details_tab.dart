@@ -36,8 +36,7 @@ class DetailsTab extends ConsumerWidget {
             for (final (label, value) in [
               ('Customer name', c.name),
               ('Mobile number', c.mobile),
-              ('Email', c.email ?? 'Not added'),
-              ('Address', c.address.isEmpty ? 'Not added' : c.address),
+              ('Description', c.description.isEmpty ? 'Not added' : c.description),
               ('Customer ID', c.code),
               ('Created', formatDateTime(c.createdAt)),
             ]) ...[

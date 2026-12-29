@@ -10,7 +10,7 @@ import 'format.dart';
 import 'models.dart';
 
 typedef CustomerQuery = ({String search, String status, String balance, String sort});
-typedef EntryQuery = ({String customerId, String type, bool paymentsOnly, DateTime? from, DateTime? to});
+typedef EntryQuery = ({String customerId, String type, DateTime? from, DateTime? to});
 
 class AppException implements Exception {
   const AppException(this.message);
@@ -55,6 +55,16 @@ class Api {
   Future<void> updateProfile(String name, String? phone) =>
       db.from('profiles').update({'business_name': name, 'phone': phone}).eq('id', db.auth.currentUser!.id);
 
+  Future<void> changePassword(String current, String password) async {
+    try {
+      await db.auth.signInWithPassword(email: db.auth.currentUser!.email, password: current);
+    } on AuthException catch (e) {
+      if (e.code == 'invalid_credentials') throw const AppException('Your current password is not correct.');
+      rethrow;
+    }
+    await db.auth.updateUser(UserAttributes(password: password));
+  }
+
   Future<Dashboard> dashboard() async =>
       Dashboard.fromJson(await db.rpc<Map<String, dynamic>>('dashboard_summary'));
 
@@ -98,7 +108,6 @@ class Api {
   Future<PageOf<LedgerEntry>> entries(EntryQuery q, {int page = 0}) async {
     var query = db.from('ledger_entries').select().eq('customer_id', q.customerId);
     if (q.type != 'all') query = query.eq('type', q.type);
-    if (q.paymentsOnly) query = query.eq('source', 'payment');
     if (q.from != null) query = query.gte('occurred_at', startOfDay(q.from!).toIso8601String());
     if (q.to != null) query = query.lt('occurred_at', endOfDay(q.to!).toIso8601String());
     final res = await query
@@ -111,12 +120,14 @@ class Api {
   }
 
   /// [requestId] is fixed per form. If a retry finds it already saved, the first
-  /// attempt worked, so that counts as success.
-  Future<void> createEntry(Map<String, Object?> values, String requestId) async {
+  /// attempt worked, so that counts as success. Returns the entry's id.
+  Future<String> createEntry(Map<String, Object?> values, String requestId) async {
+    final table = db.from('transactions');
     try {
-      await db.from('transactions').insert({...values, 'request_id': requestId});
+      return (await table.insert({...values, 'request_id': requestId}).select('id').single())['id'] as String;
     } on PostgrestException catch (e) {
       if (!_isDuplicate(e, 'transactions_request_key')) rethrow;
+      return (await db.from('transactions').select('id').eq('request_id', requestId).single())['id'] as String;
     }
   }
 
@@ -139,13 +150,14 @@ class Api {
   StorageFileApi get _files => db.storage.from('attachments');
   String _path(String customerId, String id) => '${db.auth.currentUser!.id}/$customerId/$id';
 
-  Future<List<Attachment>> attachments(String customerId) async => [
-    for (final r in await db.from('attachments').select().eq('customer_id', customerId).order('created_at', ascending: false))
-      Attachment.fromJson(r),
-  ];
+  Future<List<Attachment>> attachments(String customerId, {String? entryId}) async {
+    var query = db.from('attachments').select().eq('customer_id', customerId);
+    if (entryId != null) query = query.eq('transaction_id', entryId);
+    return [for (final r in await query.order('created_at', ascending: false)) Attachment.fromJson(r)];
+  }
 
   /// Safe to repeat: a file or row that an earlier attempt saved counts as success.
-  Future<void> uploadAttachment(String customerId, PickedFile f) async {
+  Future<void> uploadAttachment(String customerId, PickedFile f, {String? entryId}) async {
     try {
       await _files.uploadBinary(_path(customerId, f.id), f.bytes, fileOptions: FileOptions(contentType: f.mimeType));
     } on StorageException catch (e) {
@@ -155,6 +167,7 @@ class Api {
       await db.from('attachments').insert({
         'id': f.id,
         'customer_id': customerId,
+        'transaction_id': entryId,
         'name': f.name,
         'mime_type': f.mimeType,
         'size_bytes': f.bytes.length,

@@ -91,8 +91,7 @@ function Report({ data, kind, now }: { data: Statement; kind: ReportKind; now: D
         </View>
         <View style={{ marginVertical: 14 }}>
           <Text style={{ ...s.bold, fontSize: 12 }}>{c.name}</Text>
-          <Text style={s.muted}>{[c.code, c.mobile, c.email].filter(Boolean).join('  ·  ')}</Text>
-          {c.address ? <Text style={s.muted}>{c.address}</Text> : null}
+          <Text style={s.muted}>{[c.code, c.mobile].join('  ·  ')}</Text>
         </View>
         <View style={{ ...s.row, gap: 8, marginBottom: 14 }}>
           {kind === 'payments' ? <>

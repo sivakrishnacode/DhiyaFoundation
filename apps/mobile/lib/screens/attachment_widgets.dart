@@ -87,10 +87,51 @@ class PickedFileList extends StatelessWidget {
   );
 }
 
-/// A customer's saved photos and PDFs: add, open, download and delete.
+/// The file part of a form: the buttons and what was chosen so far. Changes [files] in place.
+class FileField extends StatefulWidget {
+  const FileField(this.files, {super.key, required this.onChanged, this.enabled = true});
+  final List<PickedFile> files;
+  final VoidCallback onChanged;
+  final bool enabled;
+  @override
+  State<FileField> createState() => _FileFieldState();
+}
+
+class _FileFieldState extends State<FileField> {
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    'Photos and PDFs (optional)',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AddFileButtons(
+          enabled: widget.enabled,
+          onPicked: (picked) {
+            // The form may have been closed while the picker was open.
+            if (!mounted) return;
+            widget.files.addAll(picked);
+            widget.onChanged();
+          },
+        ),
+        PickedFileList(
+          widget.files,
+          onRemove: widget.enabled
+              ? (f) {
+                  widget.files.remove(f);
+                  widget.onChanged();
+                }
+              : null,
+        ),
+      ],
+    ),
+  );
+}
+
+/// Saved photos and PDFs of a customer, or of one entry: add, open, download and delete.
 class AttachmentsPanel extends ConsumerStatefulWidget {
-  const AttachmentsPanel(this.customerId, {super.key});
+  const AttachmentsPanel(this.customerId, {super.key, this.entryId});
   final String customerId;
+  final String? entryId;
   @override
   ConsumerState<AttachmentsPanel> createState() => _AttachmentsPanelState();
 }
@@ -98,33 +139,40 @@ class AttachmentsPanel extends ConsumerStatefulWidget {
 class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
   bool _busy = false;
 
+  /// Shown in the panel, because a snack bar would be hidden behind an open sheet.
+  String? _message;
+  bool _failed = false;
+
   Future<void> _run(Future<String?> Function(Api api) work) async {
     if (_busy) return;
-    setState(() => _busy = true);
-    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _message = null;
+      _failed = false;
+    });
     final api = ref.read(apiProvider);
     final revision = ref.read(revisionProvider.notifier);
     try {
-      final done = await work(api);
-      if (done != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(done)));
-      }
+      _message = await work(api);
     } catch (e) {
-      _showError(messenger, friendlyError(e));
+      _message = friendlyError(e);
+      _failed = true;
     }
     // Also after a failure: earlier files of the batch may have been saved.
     revision.bump();
     if (mounted) setState(() => _busy = false);
   }
 
-  void _add(List<PickedFile> files) => _run((api) async {
+  void _add(List<PickedFile> files) {
+    if (mounted) _run((api) => _upload(api, files));
+  }
+
+  Future<String> _upload(Api api, List<PickedFile> files) async {
     for (final f in files) {
-      await api.uploadAttachment(widget.customerId, f);
+      await api.uploadAttachment(widget.customerId, f, entryId: widget.entryId);
     }
     return files.length == 1 ? 'File added' : '${files.length} files added';
-  });
+  }
 
   void _open(Attachment a) => _run((api) async {
     if (a.isPdf) {
@@ -172,13 +220,21 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: AddFileButtons(onPicked: _add, enabled: !_busy),
         ),
+        if (_message case final message?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(message, style: TextStyle(color: _failed ? AppColors.debit : AppColors.credit)),
+            ),
+          ),
         AsyncView(
-          ref.watch(attachmentsProvider(widget.customerId)),
+          ref.watch(attachmentsProvider((customerId: widget.customerId, entryId: widget.entryId))),
           skeletonRows: 1,
           builder: (rows) => rows.isEmpty
               ? const Padding(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: Text('Add bill photos or PDFs for this customer.', style: TextStyle(color: AppColors.muted)),
+                  child: Text('No photos or PDFs yet.', style: TextStyle(color: AppColors.muted)),
                 )
               : Column(
                   children: [

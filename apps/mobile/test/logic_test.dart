@@ -35,8 +35,7 @@ void main() {
     expect(Validate.amount('1,250.50'), isNull);
     expect(Validate.mobile('98765 43210'), isNull);
     expect(Validate.mobile('12'), isNotNull);
-    expect(Validate.optionalEmail(''), isNull);
-    expect(Validate.optionalEmail('nope'), isNotNull);
+    expect(Validate.email('nope'), isNotNull);
   });
 
   test('numbers from contacts are saved in one form', () {

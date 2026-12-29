@@ -21,16 +21,14 @@ class Customer {
       code = j['code'] as String,
       name = j['name'] as String,
       mobile = j['mobile'] as String,
-      address = j['address'] as String,
-      email = j['email'] as String?,
+      description = j['description'] as String? ?? '',
       isActive = j['is_active'] as bool,
       createdAt = _t(j['created_at'])!,
       totalCredit = _d(j['total_credit']),
       totalDebit = _d(j['total_debit']),
       totalReceived = _d(j['total_received']),
       balance = _d(j['balance']);
-  final String id, code, name, mobile, address;
-  final String? email;
+  final String id, code, name, mobile, description;
   final bool isActive;
   final DateTime createdAt;
   final double totalCredit, totalDebit, totalReceived;

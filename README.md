@@ -14,10 +14,9 @@ supabase          Schema, security rules, ledger logic and database tests
 - **The database owns the rules.** Balances, statements, customer IDs, duplicate checks, the audit trail and access
   control are in `supabase/migrations`. Neither app calculates a balance itself.
 - **Debit** is "you gave", **credit** is "you got". Balance = debit - credit, so a positive balance is owed to you.
-- **A payment is a credit entry** marked as a payment. It appears in the ledger, transactions and payments at once.
+- **Payments** are recorded as "you got" entries. Older entries marked as payments still show their mode and reference.
 - **Deletes are soft.** Rows leave every screen and total, and stay in the audit history.
-- **Photos and PDFs** added to a customer in the mobile app are in a private Supabase Storage bucket. The web app does
-  not show them.
+- **Photos and PDFs** belong to a customer and, optionally, to one entry. They are in a private Supabase Storage bucket.
 - **Dates use Indian time** (Asia/Kolkata) on every device.
 - **PDFs come from one place**, `GET /api/customers/:id/statement`. The browser sends its cookie and the mobile app
   sends its access token.

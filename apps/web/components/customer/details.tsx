@@ -6,6 +6,7 @@ import { History, Pencil, Trash2 } from 'lucide-react';
 import { formatDateTime, type Customer } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { CustomerForm } from '../customer-form';
+import { Attachments } from '../files';
 import { useToast } from '../toast';
 import { Button, ConfirmDelete, Empty, LoadError, RowsSkeleton } from '../ui';
 import { AuditList } from './audit';
@@ -25,8 +26,8 @@ export function Details({ customer: c }: { customer: Customer }) {
     onSuccess: () => { toast('Customer deleted'); router.replace('/customers'); },
   });
   const rows = [
-    ['Customer name', c.name], ['Mobile number', c.mobile], ['Email', c.email ?? 'Not added'],
-    ['Address', c.address || 'Not added'], ['Customer ID', c.code], ['Created', formatDateTime(c.created_at)],
+    ['Customer name', c.name], ['Mobile number', c.mobile],
+    ['Description', c.description || 'Not added'], ['Customer ID', c.code], ['Created', formatDateTime(c.created_at)],
   ];
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
@@ -42,12 +43,15 @@ export function Details({ customer: c }: { customer: Customer }) {
         </dl>
         <Button variant="ghost" icon={Trash2} onClick={() => setDeleting(true)} className="-ml-4 mt-2 !text-debit">Delete customer</Button>
       </section>
+      <div className="space-y-4">
+      <section className="card p-5"><h2 className="mb-3 font-semibold">Photos and PDFs</h2><Attachments customerId={c.id} /></section>
       <section className="card overflow-hidden">
         <h2 className="px-5 pt-5 font-semibold">History</h2>
         {history.isError ? <LoadError error={history.error} retry={history.refetch} /> : !history.data ? <RowsSkeleton rows={4} /> : history.data.length === 0
           ? <Empty icon={History} title="No history yet" body="Changes to this customer appear here." />
           : <div className="max-h-[480px] overflow-y-auto px-5 pb-3"><AuditList items={history.data} /></div>}
       </section>
+      </div>
       {editing && <CustomerForm customer={c} onClose={() => setEditing(false)} />}
       {deleting && <ConfirmDelete title={`Delete ${c.name}?`} body="Their ledger, payments and reminders will be removed from your totals. You cannot undo this." busy={remove.isPending} onConfirm={() => remove.mutate()} onClose={() => setDeleting(false)} />}
     </div>

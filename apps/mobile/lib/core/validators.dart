@@ -15,7 +15,6 @@ abstract final class Validate {
   static String? optionalMobile(String? v) => (v ?? '').trim().isEmpty ? null : mobile(v);
   static String? email(String? v) =>
       RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim()) ? null : 'Enter a valid email';
-  static String? optionalEmail(String? v) => (v ?? '').trim().isEmpty ? null : email(v);
   static String? password(String? v) => (v ?? '').length < 8 ? 'Use at least 8 characters' : null;
   static String? required(String? v, String message) => (v ?? '').trim().isEmpty ? message : null;
 

@@ -17,16 +17,20 @@ test('sign up, then add, edit, search, deactivate and delete a customer', async 
   await expect(dialog.getByText('Enter the customer name')).toBeVisible();
   await dialog.getByLabel('Customer name').fill('Meena');
   await dialog.getByLabel('Mobile number').fill('98765 43210');
-  await dialog.getByLabel('Address').fill('12 Car Street, Madurai');
+  await dialog.getByLabel(/Amount/).fill('250');
+  await dialog.getByLabel('PDF', { exact: true }).setInputFiles({ name: 'bill.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await dialog.getByLabel('Description (optional)').fill('Rice shop');
   await dialog.getByRole('button', { name: 'Add customer' }).click();
   await expect(page.getByRole('heading', { name: 'Meena' })).toBeVisible();
   await expect(page.getByText('CUS-0001 · 9876543210')).toBeVisible();
+  await expect(page.getByTestId('balance')).toHaveText('₹250');
 
   await page.getByRole('tab', { name: 'Personal details' }).click();
+  await expect(page.getByRole('button', { name: 'Download bill.pdf' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
-  await dialog.getByLabel('Email (optional)').fill('meena@example.com');
+  await dialog.getByLabel('Description (optional)').fill('Rice mill');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Email: empty → meena@example.com')).toBeVisible();
+  await expect(page.getByText('Description: Rice shop → Rice mill')).toBeVisible();
   await page.getByRole('switch', { name: /Active customer/ }).click();
   await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
 
@@ -42,7 +46,7 @@ test('sign up, then add, edit, search, deactivate and delete a customer', async 
   await expect(page.getByText('Add your first customer')).toBeVisible();
 });
 
-test('ledger, transactions and payments stay in step', async ({ page, account }) => {
+test('ledger and transactions stay in step', async ({ page, account }) => {
   const id = await seedCustomer(account);
   await page.goto(`/customers/${id}?tab=ledger`);
   const dialog = page.getByRole('dialog');
@@ -61,23 +65,11 @@ test('ledger, transactions and payments stay in step', async ({ page, account })
   await dialog.getByRole('button', { name: 'Save entry' }).click();
   await expect(page.getByTestId('balance')).toHaveText('₹1,300.50');
 
-  await page.getByRole('tab', { name: 'Payments' }).click();
-  for (const again of [false, true]) {
-    await page.getByRole('button', { name: 'Record payment' }).click();
-    await dialog.getByLabel('Amount (₹)').fill('300');
-    await dialog.getByLabel('Payment mode').selectOption('upi');
-    await dialog.getByLabel(/Reference/).fill('UTR998');
-    await dialog.getByRole('button', { name: 'Record payment' }).click();
-    if (!again) { await expect(dialog).toBeHidden(); continue; }
-    await expect(page.getByText('This reference / UTR number is already recorded.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-  }
-  await expect(page.getByTestId('balance')).toHaveText('₹1,000.50');
-  await expect(page.getByRole('tabpanel', { name: 'Payments' }).getByText('₹300').first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Payments' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Transactions' }).click();
   const panel = page.getByRole('tabpanel', { name: 'Transactions' });
-  await expect(panel.locator('tbody tr')).toHaveCount(3);
+  await expect(panel.locator('tbody tr')).toHaveCount(2);
   await panel.getByLabel('Type').selectOption('debit');
   await expect(panel.locator('tbody tr')).toHaveCount(1);
   // the filter survives switching sections
@@ -88,14 +80,28 @@ test('ledger, transactions and payments stay in step', async ({ page, account })
   await dialog.getByRole('button', { name: 'Edit' }).click();
   await dialog.getByLabel('Amount (₹)').fill('2000');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByTestId('balance')).toHaveText('₹1,500');
+  await expect(page.getByTestId('balance')).toHaveText('₹1,800');
   await panel.locator('tbody tr').click();
   await dialog.getByText('Change history').click();
   await expect(dialog.getByText('Amount: ₹1,500.50 → ₹2,000')).toBeVisible();
   await dialog.getByRole('button', { name: 'Delete' }).click();
   await dialog.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByTestId('balance')).toHaveText('₹500');
+  await expect(page.getByTestId('balance')).toHaveText('₹200');
   await expect(page.getByText('Advance', { exact: true }).first()).toBeVisible();
+});
+
+test('change password', async ({ page, account }) => {
+  await page.goto('/settings');
+  const fill = async (current: string) => {
+    await page.getByLabel('Current password').fill(current);
+    await page.getByLabel('New password', { exact: true }).fill('new-horse-battery');
+    await page.getByLabel('Confirm new password').fill('new-horse-battery');
+    await page.getByRole('button', { name: 'Change password' }).click();
+  };
+  await fill('wrong-password');
+  await expect(page.getByText('Your current password is not correct.')).toBeVisible();
+  await fill(account.password);
+  await expect(page.getByText('Password changed')).toBeVisible();
 });
 
 test('reminders: create, share, complete, edit and delete', async ({ page, account }) => {

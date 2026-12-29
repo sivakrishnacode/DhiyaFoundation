@@ -3,6 +3,9 @@ interface DbError { code?: string; message?: string; details?: string | null }
 const isDuplicate = (e: DbError, constraint: string) =>
   e.code === '23505' && `${e.message} ${e.details ?? ''}`.includes(constraint);
 
+/** True when a file's details were saved by an earlier attempt. */
+export const isSavedFile = (e: DbError) => isDuplicate(e, 'attachments_pkey');
+
 /** A repeated request id means the first attempt was saved, so it counts as success. */
 export const isReplay = (e: DbError) => isDuplicate(e, 'transactions_request_key');
 

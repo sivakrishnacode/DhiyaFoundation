@@ -2,17 +2,17 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, NotebookPen } from 'lucide-react';
-import { balanceLabel, formatDate, formatMoney, formatTime, type Customer, type LedgerEntry } from '@dhiya/core';
+import { balanceLabel, formatDate, formatMoney, formatTime, type Customer, type LedgerEntry, type TxnType } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { Button, Empty, LoadError, Pager, RowsSkeleton, Stat, balanceTone } from '../ui';
 import { EntryDetails } from './entry-details';
-import { EntryForm, type EntryKind } from './entry-form';
+import { EntryForm } from './entry-form';
 
 export const entryTitle = (e: LedgerEntry) => e.notes || (e.source === 'payment' ? 'Payment received' : e.type === 'credit' ? 'You got' : 'You gave');
 
 export function Ledger({ customer: c }: { customer: Customer }) {
   const [page, setPage] = useState(0);
-  const [form, setForm] = useState<EntryKind | null>(null);
+  const [form, setForm] = useState<TxnType | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null);
   const list = useQuery({ queryKey: ['entries', c.id, 'ledger', page], queryFn: () => getApi().entries({ customerId: c.id, page }), placeholderData: keepPreviousData });
   return (
@@ -43,7 +43,7 @@ export function Ledger({ customer: c }: { customer: Customer }) {
         )}
         {list.data && <Pager page={page} total={list.data.total} onPage={setPage} />}
       </div>
-      {form && <EntryForm customerId={c.id} kind={form} onClose={() => setForm(null)} />}
+      {form && <EntryForm customerId={c.id} type={form} onClose={() => setForm(null)} />}
       {open && <EntryDetails entry={open} onClose={() => setOpen(null)} />}
     </>
   );

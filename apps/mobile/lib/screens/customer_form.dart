@@ -31,8 +31,7 @@ class CustomerForm extends ConsumerStatefulWidget {
 class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
   late final _name = TextEditingController(text: widget.customer?.name ?? widget.contact?.name);
   late final _mobile = TextEditingController(text: widget.customer?.mobile ?? widget.contact?.mobile);
-  late final _address = TextEditingController(text: widget.customer?.address);
-  late final _email = TextEditingController(text: widget.customer?.email);
+  late final _description = TextEditingController(text: widget.customer?.description);
   final _amount = TextEditingController();
   final _requestId = const Uuid().v4();
   DateTime _at = DateTime.now();
@@ -41,23 +40,22 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
 
   // What an earlier attempt already saved, so pressing save again only finishes the rest.
   String? _savedId;
-  bool _entrySaved = false;
+  String? _entryId;
+  bool get _entrySaved => _entryId != null;
 
   @override
   void dispose() {
-    for (final c in [_name, _mobile, _address, _email, _amount]) {
+    for (final c in [_name, _mobile, _description, _amount]) {
       c.dispose();
     }
     super.dispose();
   }
 
   void _save() {
-    final email = _email.text.trim();
     final values = {
       'name': _name.text.trim(),
       'mobile': Validate.cleanMobile(_mobile.text),
-      'address': _address.text.trim(),
-      'email': email.isEmpty ? null : email,
+      'description': _description.text.trim(),
     };
     final amount = Validate.cleanAmount(_amount.text);
     final existing = widget.customer;
@@ -75,20 +73,17 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
       }
       final id = _savedId!;
       if (amount.isNotEmpty && !_entrySaved) {
-        await api.createEntry({
+        _entryId = await api.createEntry({
           'customer_id': id,
           'type': _isCredit ? 'credit' : 'debit',
           'source': 'entry',
           'amount': amount,
           'occurred_at': _at.toUtc().toIso8601String(),
-          'payment_mode': null,
-          'reference': null,
-          'notes': '',
+          'notes': _description.text.trim(),
         }, _requestId);
-        _entrySaved = true;
       }
       for (final f in [..._files]) {
-        await api.uploadAttachment(id, f);
+        await api.uploadAttachment(id, f, entryId: _entryId);
         _files.remove(f);
       }
       return id;
@@ -132,18 +127,7 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
       ignoring: saving || _entrySaved,
       child: LabeledField('Date and time', child: DateTimeField(value: _at, onChanged: (v) => setState(() => _at = v))),
     ),
-    LabeledField(
-      'Photos and PDFs (optional)',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AddFileButtons(enabled: !saving, onPicked: (files) {
-            if (mounted) setState(() => _files.addAll(files));
-          }),
-          PickedFileList(_files, onRemove: saving ? null : (f) => setState(() => _files.remove(f))),
-        ],
-      ),
-    ),
+    FileField(_files, enabled: !saving, onChanged: () => setState(() {})),
   ];
 
   @override
@@ -179,12 +163,8 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
         ),
         if (widget.customer == null) ..._firstEntry(),
         LabeledField(
-          'Address',
-          child: TextFormField(controller: _address, maxLength: 300, minLines: 1, maxLines: 3, decoration: const InputDecoration(counterText: '')),
-        ),
-        LabeledField(
-          'Email (optional)',
-          child: TextFormField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, validator: Validate.optionalEmail),
+          'Description (optional)',
+          child: TextFormField(controller: _description, maxLength: 500, minLines: 1, maxLines: 3, decoration: const InputDecoration(counterText: '')),
         ),
         saveButton(widget.customer == null ? 'Add customer' : 'Save changes', _save),
       ],

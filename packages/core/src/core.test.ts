@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   customerSchema, endOfDay, entrySchema, fieldErrors, formatDate, formatMoney, friendlyError, fromDateTimeInput,
-  isReplay, monthlyTotals, startOfDay, toDateTimeInput, whatsappUrl,
+  isReplay, mimeTypeFor, monthlyTotals, newCustomerSchema, passwordSchema, startOfDay, toDateTimeInput, whatsappUrl,
 } from './index';
 
 describe('format', () => {
@@ -25,18 +25,32 @@ describe('format', () => {
 });
 
 describe('validation', () => {
-  const entry = { type: 'debit', amount: '1,250.50', occurred_at: '2026-04-01T09:15', payment_mode: '', reference: ' ', notes: '' };
+  const entry = { type: 'debit', amount: '1,250.50', occurred_at: '2026-04-01T09:15', notes: '' };
   it('parses a valid entry', () => {
-    expect(entrySchema.parse(entry)).toMatchObject({ amount: 1250.5, payment_mode: null, reference: null });
+    expect(entrySchema.parse(entry)).toMatchObject({ amount: 1250.5, type: 'debit' });
   });
   it.each(['0', '-5', '1.234', 'abc', ''])('rejects amount %s', (amount) => {
     expect(entrySchema.safeParse({ ...entry, amount }).success).toBe(false);
   });
-  it('normalises mobiles and explains a bad email', () => {
-    const base = { name: 'A', mobile: '98765 43210', address: '', email: '', is_active: true };
-    expect(customerSchema.parse(base)).toMatchObject({ mobile: '9876543210', email: null });
-    const bad = customerSchema.safeParse({ ...base, email: 'nope' });
-    expect(bad.success ? {} : fieldErrors(bad.error)).toEqual({ email: 'Enter a valid email' });
+  it('normalises mobiles and explains a bad one', () => {
+    const base = { name: 'A', mobile: '98765 43210', description: '', is_active: true };
+    expect(customerSchema.parse(base)).toMatchObject({ mobile: '9876543210' });
+    const bad = customerSchema.safeParse({ ...base, mobile: '12' });
+    expect(bad.success ? {} : fieldErrors(bad.error)).toEqual({ mobile: 'Enter a valid mobile number' });
+  });
+  it('takes a new customer with or without a first amount', () => {
+    const base = { name: 'A', mobile: '9876543210', description: '', type: 'debit', occurred_at: '2026-04-01T09:15' };
+    expect(newCustomerSchema.parse({ ...base, amount: '' }).amount).toBeNull();
+    expect(newCustomerSchema.parse({ ...base, amount: '1,500' }).amount).toBe(1500);
+    const bad = newCustomerSchema.safeParse({ ...base, amount: 'abc' });
+    expect(bad.success ? {} : fieldErrors(bad.error)).toEqual({ amount: 'Enter an amount with up to 2 decimals' });
+  });
+  it('checks a new password', () => {
+    const bad = passwordSchema.safeParse({ current: 'x', password: 'long-enough', confirm: 'different' });
+    expect(bad.success ? {} : fieldErrors(bad.error)).toEqual({ confirm: 'The passwords do not match' });
+  });
+  it('accepts only photos and PDFs', () => {
+    expect([mimeTypeFor('Bill.JPG'), mimeTypeFor('a.b.pdf'), mimeTypeFor('x.exe')]).toEqual(['image/jpeg', 'application/pdf', undefined]);
   });
 });
 

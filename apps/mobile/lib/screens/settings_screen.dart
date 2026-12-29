@@ -21,6 +21,8 @@ class SettingsScreen extends ConsumerWidget {
           child: AsyncView(ref.watch(profileProvider), builder: (p) => _BusinessForm(p)),
         ),
         const SizedBox(height: 16),
+        const Panel(padding: EdgeInsets.all(16), child: PasswordForm()),
+        const SizedBox(height: 16),
         OutlinedButton.icon(
           icon: const Icon(Icons.logout),
           label: const Text('Sign out'),
@@ -29,6 +31,57 @@ class SettingsScreen extends ConsumerWidget {
             await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
           },
         ),
+      ],
+    ),
+  );
+}
+
+class PasswordForm extends ConsumerStatefulWidget {
+  const PasswordForm({super.key});
+  @override
+  ConsumerState<PasswordForm> createState() => _PasswordFormState();
+}
+
+class _PasswordFormState extends ConsumerState<PasswordForm> {
+  final _form = GlobalKey<FormState>();
+  final _current = TextEditingController(), _next = TextEditingController(), _confirm = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_current, _next, _confirm]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final ok = await runWrite(context, ref, (api) => api.changePassword(_current.text, _next.text), done: 'Password changed');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) _form.currentState!.reset();
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Change password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 14),
+        for (final (label, controller, validator) in [
+          ('Current password', _current, (String? v) => Validate.required(v, 'Enter your current password')),
+          ('New password', _next, Validate.password),
+          ('Confirm new password', _confirm, (String? v) => v == _next.text ? null : 'The passwords do not match'),
+        ])
+          LabeledField(
+            label,
+            child: TextFormField(controller: controller, obscureText: true, autocorrect: false, enableSuggestions: false, validator: validator),
+          ),
+        SubmitButton(label: 'Change password', busy: _busy, onPressed: _save),
       ],
     ),
   );

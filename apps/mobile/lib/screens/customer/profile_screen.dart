@@ -12,7 +12,7 @@ import 'entry_widgets.dart';
 import 'ledger_tabs.dart';
 import 'reports_tab.dart';
 
-const _tabs = ['details', 'ledger', 'transactions', 'payments', 'reminders', 'reports'];
+const _tabs = ['details', 'ledger', 'transactions', 'reminders', 'reports'];
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, required this.id, this.initialTab});
@@ -90,7 +90,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with SingleTicker
             Tab(text: 'Personal details'),
             Tab(text: 'Ledger'),
             Tab(text: 'Transactions'),
-            Tab(text: 'Payments'),
             Tab(text: 'Reminders'),
             Tab(text: 'Reports'),
           ],
@@ -102,7 +101,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with SingleTicker
           DetailsTab(c),
           LedgerTab(c),
           TransactionsTab(c),
-          PaymentsTab(c),
           _RemindersTab(c),
           ReportsTab(c),
         ],
@@ -113,29 +111,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> with SingleTicker
 
   /// The main action of each section stays within thumb reach.
   Widget? _actions(Customer c) {
-    void entry(EntryKind kind, String title) =>
-        showForm<void>(context, title: title, child: EntryForm(customerId: c.id, kind: kind, pending: c.pending));
+    void entry(String title, {required bool isCredit}) =>
+        showForm<void>(context, title: title, child: EntryForm(customerId: c.id, isCredit: isCredit));
     final buttons = switch (_tabs[_tab.index]) {
       'ledger' || 'transactions' => [
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: AppColors.debit),
           icon: const Icon(Icons.north_east, size: 18),
           label: const Text('You gave'),
-          onPressed: () => entry(EntryKind.debit, 'You gave'),
+          onPressed: () => entry('You gave', isCredit: false),
         ),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: AppColors.credit),
           icon: const Icon(Icons.south_west, size: 18),
           label: const Text('You got'),
-          onPressed: () => entry(EntryKind.credit, 'You got'),
-        ),
-      ],
-      'payments' => [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.credit),
-          icon: const Icon(Icons.payments_outlined, size: 20),
-          label: const Text('Record payment'),
-          onPressed: () => entry(EntryKind.payment, 'Record payment'),
+          onPressed: () => entry('You got', isCredit: true),
         ),
       ],
       'reminders' => [

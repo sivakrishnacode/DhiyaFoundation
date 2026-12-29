@@ -103,7 +103,7 @@ class _LedgerTabState extends State<LedgerTab> with AutomaticKeepAliveClientMixi
     super.build(context);
     final c = widget.customer;
     return _EntryScroll(
-      query: (customerId: c.id, type: 'all', paymentsOnly: false, from: null, to: null),
+      query: (customerId: c.id, type: 'all', from: null, to: null),
       header: [
         StatGrid([
           StatTile(label: 'Total debit', amount: c.totalDebit, color: AppColors.debit),
@@ -143,7 +143,7 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
     super.build(context);
     final filtered = _type != 'all' || _from != null;
     return _EntryScroll(
-      query: (customerId: widget.customer.id, type: _type, paymentsOnly: false, from: _from, to: _to),
+      query: (customerId: widget.customer.id, type: _type, from: _from, to: _to),
       header: [
         Wrap(
           spacing: 8,
@@ -165,51 +165,13 @@ class _TransactionsTabState extends State<TransactionsTab> with AutomaticKeepAli
       empty: EmptyState(
         icon: Icons.receipt_long_outlined,
         title: filtered ? 'Nothing in this range' : 'No transactions yet',
-        body: filtered ? 'Choose other dates or clear the filters.' : 'Entries and payments for this customer appear here.',
+        body: filtered ? 'Choose other dates or clear the filters.' : 'Entries for this customer appear here.',
       ),
       row: (e) => _EntryRow(
         title: formatDateTime(e.occurredAt),
         subtitle: [if (e.mode != null) e.mode!.label, if (e.notes.isNotEmpty) e.notes].join(' · '),
         entry: e,
         note: e.isCredit ? 'Credit' : 'Debit',
-      ),
-    );
-  }
-}
-
-class PaymentsTab extends StatefulWidget {
-  const PaymentsTab(this.customer, {super.key});
-  final Customer customer;
-  @override
-  State<PaymentsTab> createState() => _PaymentsTabState();
-}
-
-class _PaymentsTabState extends State<PaymentsTab> with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final c = widget.customer;
-    return _EntryScroll(
-      query: (customerId: c.id, type: 'all', paymentsOnly: true, from: null, to: null),
-      header: [
-        StatGrid([
-          StatTile(label: 'Total received', amount: c.totalReceived, color: AppColors.credit),
-          StatTile(label: 'Pending amount', amount: c.pending, color: c.pending > 0 ? AppColors.debit : null),
-        ]),
-        const SizedBox(height: 20),
-        const Text('Payment history', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-      ],
-      empty: const EmptyState(
-        icon: Icons.payments_outlined,
-        title: 'No payments yet',
-        body: 'Payments you record here also reduce the ledger balance.',
-      ),
-      row: (e) => _EntryRow(
-        title: e.mode?.label ?? 'Payment',
-        subtitle: [formatDateTime(e.occurredAt), if (e.reference != null) 'Ref ${e.reference}', if (e.notes.isNotEmpty) e.notes].join('\n'),
-        entry: e,
       ),
     );
   }

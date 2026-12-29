@@ -1,9 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fromDateTimeInput } from './format';
-import { isReplay } from './errors';
+import { isReplay, isSavedFile } from './errors';
+import type { PickedFile } from './files';
 import type { CustomerInput, EntryInput, ReminderInput } from './schemas';
 import type {
-  AuditEntry, Customer, DashboardSummary, LedgerEntry, Profile, Reminder, Statement, TxnSource, TxnType,
+  Attachment, AuditEntry, Customer, DashboardSummary, LedgerEntry, Profile, Reminder, Statement, TxnType,
 } from './types';
 
 export const PAGE_SIZE = 20;
@@ -19,7 +20,6 @@ export interface CustomerQuery {
 export interface EntryQuery {
   customerId: string;
   type?: TxnType | 'all';
-  source?: TxnSource;
   /** ISO, inclusive */ from?: string;
   /** ISO, exclusive */ to?: string;
   ascending?: boolean;
@@ -38,7 +38,20 @@ function unwrap<T>({ data, error }: Res<unknown>): T {
 export function createApi(db: SupabaseClient) {
   const page = (n = 0): [number, number] => [n * PAGE_SIZE, (n + 1) * PAGE_SIZE - 1];
 
+  const files = () => db.storage.from('attachments');
+  async function filePath(customerId: string, id: string) {
+    const { data } = await db.auth.getSession();
+    return `${data.session?.user.id}/${customerId}/${id}`;
+  }
+
   return {
+    async changePassword(current: string, password: string) {
+      const { data } = await db.auth.getSession();
+      const { error } = await db.auth.signInWithPassword({ email: data.session?.user.email ?? '', password: current });
+      if (error) throw error.code === 'invalid_credentials' ? new Error('Your current password is not correct.') : error;
+      unwrap(await db.auth.updateUser({ password }));
+    },
+
     profile: async () => unwrap<Profile>(await db.from('profiles').select('id,business_name,phone').single()),
     updateProfile: async (id: string, input: Partial<Omit<Profile, 'id'>>) =>
       void unwrap(await db.from('profiles').update(input).eq('id', id)),
@@ -72,7 +85,6 @@ export function createApi(db: SupabaseClient) {
     async entries(q: EntryQuery): Promise<Page<LedgerEntry>> {
       let query = db.from('ledger_entries').select('*', { count: 'exact' }).eq('customer_id', q.customerId);
       if (q.type && q.type !== 'all') query = query.eq('type', q.type);
-      if (q.source) query = query.eq('source', q.source);
       if (q.from) query = query.gte('occurred_at', q.from);
       if (q.to) query = query.lt('occurred_at', q.to);
       const ascending = q.ascending ?? false;
@@ -82,17 +94,44 @@ export function createApi(db: SupabaseClient) {
       if (error) throw error;
       return { rows: data as LedgerEntry[], total: count ?? 0 };
     },
-    async createEntry(customerId: string, source: TxnSource, input: EntryInput, requestId: string) {
-      const { error } = await db.from('transactions').insert({
+    /** Returns the entry's id, also when an earlier attempt with this request id already saved it. */
+    async createEntry(customerId: string, input: EntryInput, requestId: string): Promise<string> {
+      const { data, error } = await db.from('transactions').insert({
         ...input, occurred_at: fromDateTimeInput(input.occurred_at),
-        customer_id: customerId, source, request_id: requestId,
-      });
-      if (error && !isReplay(error)) throw error;
+        customer_id: customerId, source: 'entry', request_id: requestId,
+      }).select('id').single();
+      if (!error) return data.id;
+      if (!isReplay(error)) throw error;
+      return unwrap<{ id: string }>(await db.from('transactions').select('id').eq('request_id', requestId).single()).id;
     },
     updateEntry: async (id: string, input: EntryInput) =>
       void unwrap(await db.from('transactions')
         .update({ ...input, occurred_at: fromDateTimeInput(input.occurred_at) }).eq('id', id).select('id').single()),
     deleteEntry: async (id: string) => void unwrap(await db.rpc('delete_transaction', { p_id: id })),
+
+    /** All files of a customer, or only those of one entry. */
+    async attachments(customerId: string, entryId?: string): Promise<Attachment[]> {
+      let query = db.from('attachments').select('id,customer_id,transaction_id,name,mime_type,created_at').eq('customer_id', customerId);
+      if (entryId) query = query.eq('transaction_id', entryId);
+      return unwrap<Attachment[]>(await query.order('created_at', { ascending: false }));
+    },
+    /** Safe to repeat: a file or row that an earlier attempt saved counts as success. */
+    async uploadAttachment(customerId: string, f: PickedFile, entryId?: string) {
+      const stored = await files().upload(await filePath(customerId, f.id), f.body, { contentType: f.mimeType });
+      if (stored.error && (stored.error as { statusCode?: string }).statusCode !== '409') throw stored.error;
+      const { error } = await db.from('attachments').insert({
+        id: f.id, customer_id: customerId, transaction_id: entryId ?? null, name: f.name, mime_type: f.mimeType, size_bytes: f.body.size,
+      });
+      if (error && !isSavedFile(error)) throw error;
+    },
+    downloadAttachment: async (a: Attachment) => unwrap<Blob>(await files().download(await filePath(a.customer_id, a.id))),
+    /** Works for 10 minutes. */
+    attachmentUrl: async (a: Attachment) =>
+      unwrap<{ signedUrl: string }>(await files().createSignedUrl(await filePath(a.customer_id, a.id), 600)).signedUrl,
+    async deleteAttachment(a: Attachment) {
+      unwrap(await files().remove([await filePath(a.customer_id, a.id)]));
+      unwrap(await db.from('attachments').delete().eq('id', a.id));
+    },
 
     async reminders(q: { customerId?: string; open?: boolean; limit?: number }): Promise<Reminder[]> {
       let query = db.from('reminder_items').select('*');
