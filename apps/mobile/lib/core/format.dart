@@ -27,6 +27,32 @@ DateTime startOfDay(DateTime wall) => fromIst(DateTime.utc(wall.year, wall.month
 /// Exclusive bound that includes the whole of [wall].
 DateTime endOfDay(DateTime wall) => fromIst(DateTime.utc(wall.year, wall.month, wall.day + 1));
 
+/// A month is written yyyy-MM and always means Indian time, as in packages/core/src/loans.ts.
+String monthOf(DateTime at) => DateFormat('yyyy-MM').format(toIst(at));
+DateTime _firstDay(String month) => DateTime.parse('$month-01T00:00:00Z');
+String monthName(String month) => DateFormat('MMMM yyyy').format(_firstDay(month));
+
+/// The start, and the start of the next month.
+({DateTime from, DateTime to}) monthRange(String month) {
+  final first = _firstDay(month);
+  return (from: startOfDay(first), to: startOfDay(DateTime.utc(first.year, first.month + 1)));
+}
+
+/// Newest first, from the month of [first] to that of [now].
+List<String> monthsSince(DateTime first, DateTime now) {
+  final last = monthOf(first);
+  var month = _firstDay(monthOf(now));
+  final months = <String>[];
+  while (DateFormat('yyyy-MM').format(month).compareTo(last) >= 0) {
+    months.add(DateFormat('yyyy-MM').format(month));
+    month = DateTime.utc(month.year, month.month - 1);
+  }
+  return months;
+}
+
+/// Adds in paise, so a long list does not collect floating point error.
+double sumAmounts(Iterable<double> amounts) => amounts.fold(0, (sum, n) => sum + (n * 100).round()) / 100;
+
 String balanceLabel(num balance) => balance > 0
     ? 'You will get'
     : balance < 0

@@ -3,6 +3,7 @@
 //     --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY'
 import 'package:dhiya_ledger/core/api.dart';
 import 'package:dhiya_ledger/core/config.dart';
+import 'package:dhiya_ledger/core/format.dart';
 import 'package:dhiya_ledger/core/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -30,7 +31,7 @@ void main() {
       throwsA(predicate((Object e) => friendlyError(e).contains('mobile number'))),
     );
     Future<int> count(String search) async =>
-        (await api.customers((search: search, status: 'active', balance: 'all', sort: 'name'))).total;
+        (await api.customers((search: search, month: monthOf(DateTime.now())))).total;
     expect(await count('100%'), 1);
     expect(await count('43210'), 1);
     expect(await count('10_%'), 0, reason: 'wildcards are taken literally');
@@ -63,6 +64,15 @@ void main() {
     final statement = await api.statement(id, DateTime(2020), null);
     expect((statement.closing, statement.received, statement.entries.length), (1500, 500, 2));
     expect((await api.dashboard()).outstanding, 1500);
+
+    await api.updateEntry(entry.id, {'registration_name_1': 'Anbu', 'registration_name_2': 'Meena'});
+    expect((await api.entries(q(type: 'debit'))).rows.single.registrationName2, 'Meena');
+    await api.createFollowUp({'customer_name': 'Kumar', 'project_name': 'Green Park', 'loan_amount': '4500000', 'bank': 'SBI'});
+    final loan = (await api.followUps()).single;
+    await api.updateFollowUp(loan.id, {'bank': 'HDFC'});
+    expect((await api.followUps()).single.bank, 'HDFC');
+    await api.deleteFollowUp(loan.id);
+    expect(await api.followUps(), isEmpty);
 
     await api.createReminder({'customer_id': id, 'description': 'Call', 'amount': null, 'due_at': '2026-01-01T00:00:00Z'});
     var reminder = (await api.reminders(customerId: id)).single;

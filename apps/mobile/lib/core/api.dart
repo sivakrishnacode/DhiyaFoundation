@@ -9,7 +9,8 @@ import 'files.dart';
 import 'format.dart';
 import 'models.dart';
 
-typedef CustomerQuery = ({String search, String status, String balance, String sort});
+/// [month] is yyyy-MM, or empty for all months.
+typedef CustomerQuery = ({String search, String month});
 typedef EntryQuery = ({String customerId, String type, DateTime? from, DateTime? to});
 
 class AppException implements Exception {
@@ -24,6 +25,7 @@ String friendlyError(Object e) {
   if (e is AppException) return e.message;
   if (_isDuplicate(e, 'customers_owner_mobile_key')) return 'Another customer already uses this mobile number.';
   if (_isDuplicate(e, 'transactions_reference_key')) return 'This reference / UTR number is already recorded.';
+  if (_isDuplicate(e, 'attachments_registration_key')) return 'This entry already has a registration photo. Delete it first.';
   if (e is PostgrestException) {
     return switch (e.code) {
       '23514' => 'Some details are not valid. Check them and try again.',
@@ -74,25 +76,32 @@ class Api {
     if (search.isNotEmpty) {
       query = query.ilike('search_text', '%${search.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%');
     }
-    if (q.status != 'all') query = query.eq('is_active', q.status == 'active');
-    query = switch (q.balance) {
-      'due' => query.gt('balance', 0),
-      'advance' => query.lt('balance', 0),
-      'settled' => query.eq('balance', 0),
-      _ => query,
-    };
-    final (column, ascending) = switch (q.sort) {
-      'name' => ('name', true),
-      'balance' => ('balance', false),
-      _ => ('created_at', false),
-    };
+    if (q.month.isNotEmpty) {
+      final range = monthRange(q.month);
+      query = query.gte('created_at', range.from.toIso8601String()).lt('created_at', range.to.toIso8601String());
+    }
     final res = await query
-        .order(column, ascending: ascending)
+        .order('created_at', ascending: false)
         .order('id', ascending: true)
         .range(page * pageSize, (page + 1) * pageSize - 1)
         .count(CountOption.exact);
     return PageOf([for (final r in res.data) Customer.fromJson(r)], res.count);
   }
+
+  /// When the first customer was added, or null when there are none.
+  Future<DateTime?> firstCustomerAt() async {
+    final rows = await db.from('customer_balances').select('created_at').order('created_at', ascending: true).limit(1);
+    return rows.isEmpty ? null : DateTime.parse(rows.first['created_at'] as String);
+  }
+
+  Future<List<FollowUpLoan>> followUps() async => [
+    for (final r in await db.from('follow_up_loans').select().order('created_at', ascending: false).order('id', ascending: true))
+      FollowUpLoan.fromJson(r),
+  ];
+  Future<void> createFollowUp(Map<String, Object?> values) => db.from('follow_up_loans').insert(values);
+  Future<void> updateFollowUp(String id, Map<String, Object?> values) =>
+      db.from('follow_up_loans').update(values).eq('id', id).select('id').single();
+  Future<void> deleteFollowUp(String id) => db.from('follow_up_loans').delete().eq('id', id);
 
   Future<Customer?> customer(String id) async {
     final row = await db.from('customer_balances').select().eq('id', id).maybeSingle();
@@ -150,14 +159,14 @@ class Api {
   StorageFileApi get _files => db.storage.from('attachments');
   String _path(String customerId, String id) => '${db.auth.currentUser!.id}/$customerId/$id';
 
-  Future<List<Attachment>> attachments(String customerId, {String? entryId}) async {
+  Future<List<Attachment>> attachments(String customerId, {String? entryId, AttachmentKind kind = AttachmentKind.file}) async {
     var query = db.from('attachments').select().eq('customer_id', customerId);
-    if (entryId != null) query = query.eq('transaction_id', entryId);
+    if (entryId != null) query = query.eq('transaction_id', entryId).eq('kind', kind.value);
     return [for (final r in await query.order('created_at', ascending: false)) Attachment.fromJson(r)];
   }
 
   /// Safe to repeat: a file or row that an earlier attempt saved counts as success.
-  Future<void> uploadAttachment(String customerId, PickedFile f, {String? entryId}) async {
+  Future<void> uploadAttachment(String customerId, PickedFile f, {String? entryId, AttachmentKind kind = AttachmentKind.file}) async {
     try {
       await _files.uploadBinary(_path(customerId, f.id), f.bytes, fileOptions: FileOptions(contentType: f.mimeType));
     } on StorageException catch (e) {
@@ -168,6 +177,7 @@ class Api {
         'id': f.id,
         'customer_id': customerId,
         'transaction_id': entryId,
+        'kind': kind.value,
         'name': f.name,
         'mime_type': f.mimeType,
         'size_bytes': f.bytes.length,
@@ -206,17 +216,24 @@ class Api {
   }
 
   /// The web app renders the PDF, so both apps produce identical statements.
-  Future<Uint8List> statementPdf(String customerId, ReportKind kind, DateTime? from, DateTime? to) async {
+  Future<Uint8List> statementPdf(String customerId, ReportKind kind, DateTime? from, DateTime? to) => _webFile(
+    '/api/customers/$customerId/statement',
+    {
+      'kind': kind.name,
+      if (from != null) 'from': isoDay(from),
+      if (to != null) 'to': isoDay(to),
+    },
+    'The report could not be created. Try again.',
+  );
+
+  /// The Word bill for the customers added in [month] (yyyy-MM).
+  Future<Uint8List> billDocx(String month) => _webFile('/api/bill', {'month': month}, 'The bill could not be created. Try again.');
+
+  Future<Uint8List> _webFile(String path, Map<String, String> query, String failure) async {
     if (Config.webUrl.isEmpty) {
-      throw const AppException('PDF export needs the web address. Build the app with WEB_URL set.');
+      throw const AppException('Downloads need the web address. Build the app with WEB_URL set.');
     }
-    final uri = Uri.parse('${Config.webUrl}/api/customers/$customerId/statement').replace(
-      queryParameters: {
-        'kind': kind.name,
-        if (from != null) 'from': isoDay(from),
-        if (to != null) 'to': isoDay(to),
-      },
-    );
+    final uri = Uri.parse('${Config.webUrl}$path').replace(queryParameters: query);
     var session = db.auth.currentSession;
     if (session != null && session.isExpired) session = (await db.auth.refreshSession()).session;
     final res = await http
@@ -229,6 +246,6 @@ class Api {
     } on FormatException {
       // Not our JSON error shape, for example a proxy page.
     }
-    throw AppException(message ?? 'The report could not be created. Try again.');
+    throw AppException(message ?? failure);
   }
 }

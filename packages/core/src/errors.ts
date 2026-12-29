@@ -13,6 +13,7 @@ export function friendlyError(error: unknown): string {
   const e = (error ?? {}) as DbError;
   if (isDuplicate(e, 'customers_owner_mobile_key')) return 'Another customer already uses this mobile number.';
   if (isDuplicate(e, 'transactions_reference_key')) return 'This reference / UTR number is already recorded.';
+  if (isDuplicate(e, 'attachments_registration_key')) return 'This entry already has a registration photo. Delete it first.';
   if (e.code === '23514') return 'Some details are not valid. Check them and try again.';
   if (e.code === '42501' || e.code === 'PGRST301') return 'Your session has ended. Sign in again.';
   if (e.code === 'P0001' || e.code === 'P0002') return e.message ?? 'That could not be saved.';

@@ -30,27 +30,6 @@ class DashboardScreen extends ConsumerWidget {
         children: [
           AsyncView(ref.watch(dashboardProvider), builder: (d) => _Totals(d)),
           const SizedBox(height: 24),
-          const _Heading('Who owes you most'),
-          Panel(
-            child: AsyncView(
-              ref.watch(topDueProvider),
-              skeletonRows: 2,
-              builder: (rows) => rows.isEmpty
-                  ? const EmptyState(icon: Icons.verified_outlined, title: 'Nothing outstanding', body: 'Customers with a balance to pay appear here.')
-                  : Column(
-                      children: [
-                        for (final c in rows)
-                          ListTile(
-                            title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(c.mobile),
-                            trailing: Money(c.balance, color: AppColors.debit),
-                            onTap: () => context.push('/customers/${c.id}?tab=ledger'),
-                          ),
-                      ],
-                    ),
-            ),
-          ),
-          const SizedBox(height: 24),
           const _Heading('Next reminders'),
           Panel(
             child: AsyncView(
@@ -94,11 +73,12 @@ class _Heading extends StatelessWidget {
   );
 }
 
-class _Totals extends StatelessWidget {
+class _Totals extends ConsumerWidget {
   const _Totals(this.d);
   final Dashboard d;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loans = ref.watch(followUpsProvider).value;
     const soft = TextStyle(color: Color(0xCCFFFFFF));
     return Column(
       children: [
@@ -127,10 +107,12 @@ class _Totals extends StatelessWidget {
         StatGrid([
           StatTile(label: 'Total debit', amount: d.debit, color: AppColors.debit, hint: 'You gave'),
           StatTile(label: 'Total credit', amount: d.credit, color: AppColors.credit, hint: 'You got'),
-          StatTile(label: 'Payments received', amount: d.received),
-          StatTile(label: 'Pending payments', text: '${d.pendingCustomers}', hint: 'Customers who owe you'),
           StatTile(label: 'Customers', text: '${d.customers}', hint: '${d.active} active'),
-          StatTile(label: 'Upcoming reminders', text: '${d.upcoming}', hint: d.overdue > 0 ? '${d.overdue} overdue' : 'None overdue'),
+          StatTile(
+            label: 'Follow-up loans',
+            text: loans == null ? '-' : '${loans.length}',
+            hint: loans == null || loans.isEmpty ? null : '${formatMoney(sumAmounts(loans.map((l) => l.amount)))} in total',
+          ),
         ]),
       ],
     );

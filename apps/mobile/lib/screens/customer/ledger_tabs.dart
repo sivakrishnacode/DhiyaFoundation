@@ -113,7 +113,7 @@ class _LedgerTabState extends State<LedgerTab> with AutomaticKeepAliveClientMixi
         StatTile(
           label: c.balance == 0 ? 'Current balance' : 'Current balance: ${balanceLabel(c.balance).toLowerCase()}',
           amount: c.balance.abs(),
-          color: AppColors.balance(c.balance),
+          color: AppColors.brand,
         ),
       ],
       empty: const EmptyState(

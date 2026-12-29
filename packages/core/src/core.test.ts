@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   customerSchema, endOfDay, entrySchema, fieldErrors, formatDate, formatMoney, friendlyError, fromDateTimeInput,
-  isReplay, mimeTypeFor, monthlyTotals, newCustomerSchema, passwordSchema, startOfDay, toDateTimeInput, whatsappUrl,
+  isReplay, loanDetails, mimeTypeFor, monthRange, monthsSince, monthlyTotals, newCustomerSchema, passwordSchema, startOfDay, toDateTimeInput, whatsappUrl,
 } from './index';
 
 describe('format', () => {
@@ -52,6 +52,21 @@ describe('validation', () => {
   it('accepts only photos and PDFs', () => {
     expect([mimeTypeFor('Bill.JPG'), mimeTypeFor('a.b.pdf'), mimeTypeFor('x.exe')]).toEqual(['image/jpeg', 'application/pdf', undefined]);
   });
+});
+
+it('reads loan details from a description', () => {
+  expect(loanDetails('Branch - Test Branch Loan A\\c No- 10000000002 RLMS ID -500000000000002 Insurance - SBI General'))
+    .toEqual({ branch: 'Test Branch', account: '10000000002', rlms: '500000000000002' });
+  expect(loanDetails('RLMS ID: 500000000000001\nLoan A/c No: 10000000001\nBranch: Main Road'))
+    .toEqual({ branch: 'Main Road', account: '10000000001', rlms: '500000000000001' });
+  expect(loanDetails('LOS ID/RLMS - 500000000000001, CBS A/C NO - 10000000001, Branch Name - Gandhipuram, Coimbatore'))
+    .toEqual({ branch: 'Gandhipuram', account: '10000000001', rlms: '500000000000001' });
+  expect(loanDetails('Rice bags')).toEqual({ branch: '', account: '', rlms: '' });
+});
+
+it('works out months in Indian time', () => {
+  expect(monthRange('2026-12')).toEqual({ from: '2026-11-30T18:30:00.000Z', to: '2026-12-31T18:30:00.000Z' });
+  expect(monthsSince('2026-10-31T19:00:00Z', '2027-01-05T00:00:00Z')).toEqual(['2027-01', '2026-12', '2026-11']);
 });
 
 it('explains duplicate errors and treats a replay as success', () => {

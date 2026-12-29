@@ -2,21 +2,21 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Camera, Download, FileText, Image as ImageIcon, Images, Trash2, X, type LucideIcon } from 'lucide-react';
-import { MAX_FILE_BYTES, formatDateTime, mimeTypeFor, newRequestId, type Attachment, type PickedFile } from '@dhiya/core';
+import { MAX_FILE_BYTES, formatDateTime, mimeTypeFor, newRequestId, type Attachment, type AttachmentKind, type PickedFile } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { useToast } from './toast';
 import { ConfirmDelete, IconButton, LoadError, Modal, Skeleton, buttonClass } from './ui';
 
 const IMAGES = 'image/jpeg,image/png,image/webp,image/heic,.heic';
 
-/** Camera, photos and PDF buttons. Photos and PDFs allow several at once. */
-export function AddFiles({ onPick, disabled }: { onPick: (files: PickedFile[]) => void; disabled?: boolean }) {
+/** Camera, photos and PDF buttons. Photos and PDFs allow several at once, unless `single`. */
+export function AddFiles({ onPick, disabled, photosOnly, single }: { onPick: (files: PickedFile[]) => void; disabled?: boolean; photosOnly?: boolean; single?: boolean }) {
   const toast = useToast();
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const chosen = [...(e.target.files ?? [])];
     e.target.value = ''; // lets the same file be chosen again
-    const usable = chosen.filter((f) => mimeTypeFor(f.name) && f.size > 0 && f.size <= MAX_FILE_BYTES);
-    if (usable.length < chosen.length) toast('Some files were not added. Use photos or PDFs up to 10 MB each.', 'error');
+    const usable = chosen.filter((f) => mimeTypeFor(f.name) && !(photosOnly && mimeTypeFor(f.name) === 'application/pdf') && f.size > 0 && f.size <= MAX_FILE_BYTES);
+    if (usable.length < chosen.length) toast(`Some files were not added. Use photos${photosOnly ? '' : ' or PDFs'} up to 10 MB each.`, 'error');
     if (usable.length) onPick(usable.map((f) => ({ id: newRequestId(), name: f.name.slice(-200), mimeType: mimeTypeFor(f.name)!, body: f })));
   };
   const button = (label: string, Icon: LucideIcon, className: string, input: React.ComponentProps<'input'>) => (
@@ -29,8 +29,8 @@ export function AddFiles({ onPick, disabled }: { onPick: (files: PickedFile[]) =
     <div className="flex flex-wrap gap-2">
       {/* With a mouse there is no camera to open; the browser would show a file chooser. */}
       {button('Camera', Camera, 'pointer-fine:hidden', { accept: 'image/*', capture: 'environment' })}
-      {button('Photos', Images, '', { accept: IMAGES, multiple: true })}
-      {button('PDF', FileText, '', { accept: 'application/pdf,.pdf', multiple: true })}
+      {button(single ? 'Photo' : 'Photos', Images, '', { accept: IMAGES, multiple: !single })}
+      {!photosOnly && button('PDF', FileText, '', { accept: 'application/pdf,.pdf', multiple: true })}
     </div>
   );
 }
@@ -63,22 +63,24 @@ export function FileField({ files, onChange, disabled }: { files: PickedFile[]; 
   );
 }
 
-function saveBlob(blob: Blob, name: string) {
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Saved files of a customer, or of one entry: add, open, download and delete. */
-export function Attachments({ customerId, entryId }: { customerId: string; entryId?: string }) {
+/** Saved files of a customer, or of one entry: add, open, download and delete. The other kinds hold photos only. */
+export function Attachments({ customerId, entryId, kind = 'file' }: { customerId: string; entryId?: string; kind?: AttachmentKind }) {
+  const photosOnly = kind !== 'file';
+  const single = kind === 'registration';
   const toast = useToast();
   const [photo, setPhoto] = useState<{ name: string; url: string } | null>(null);
   const [deleting, setDeleting] = useState<Attachment | null>(null);
-  const list = useQuery({ queryKey: ['attachments', customerId, entryId ?? 'all'], queryFn: () => getApi().attachments(customerId, entryId) });
+  const list = useQuery({ queryKey: ['attachments', customerId, entryId ?? 'all', kind], queryFn: () => getApi().attachments(customerId, entryId, kind) });
   const add = useMutation({
     mutationFn: async (files: PickedFile[]) => {
-      try { for (const f of files) await getApi().uploadAttachment(customerId, f, entryId); }
+      try { for (const f of files) await getApi().uploadAttachment(customerId, f, entryId, kind); }
       catch (e) { void list.refetch(); throw e; } // earlier files of the batch may be saved
     },
     onSuccess: (_, files) => toast(files.length === 1 ? 'File added' : `${files.length} files added`),
@@ -105,10 +107,10 @@ export function Attachments({ customerId, entryId }: { customerId: string; entry
   };
   return (
     <div>
-      <AddFiles disabled={add.isPending} onPick={(files) => add.mutate(files)} />
+      {!(single && list.data?.length) && <AddFiles disabled={add.isPending || (single && !list.data)} photosOnly={photosOnly} single={single} onPick={(files) => add.mutate(files)} />}
       {add.isPending && <p role="status" className="mt-2 text-sm text-muted">Uploading…</p>}
       {list.isError ? <LoadError error={list.error} retry={list.refetch} /> : !list.data ? <Skeleton className="mt-3 h-11" /> : list.data.length === 0
-        ? <p className="mt-3 text-sm text-muted">No photos or PDFs yet.</p> : (
+        ? <p className="mt-3 text-sm text-muted">{single ? 'No photo yet.' : photosOnly ? 'No photos yet.' : 'No photos or PDFs yet.'}</p> : (
         <ul className="mt-2 divide-y divide-line">{list.data.map((a) => (
           <li key={a.id} className="flex items-center gap-1 py-1">
             <button type="button" onClick={() => onOpen(a)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left hover:text-brand">

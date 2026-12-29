@@ -20,7 +20,7 @@ export function Ledger({ customer: c }: { customer: Customer }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="Total debit" value={c.total_debit} tone="text-debit" />
         <Stat label="Total credit" value={c.total_credit} tone="text-credit" />
-        <div className="col-span-2 sm:col-span-1"><Stat label={c.balance === 0 ? 'Current balance' : `Current balance: ${balanceLabel(c.balance).toLowerCase()}`} value={Math.abs(c.balance)} tone={balanceTone(c.balance)} /></div>
+        <div className="col-span-2 sm:col-span-1"><Stat label={c.balance === 0 ? 'Current balance' : `Current balance: ${balanceLabel(c.balance).toLowerCase()}`} value={Math.abs(c.balance)} tone="text-brand" /></div>
       </div>
       <div className="my-4 grid grid-cols-2 gap-3 sm:flex">
         <Button variant="debit" icon={ArrowUpRight} onClick={() => setForm('debit')}>You gave</Button>

@@ -2,19 +2,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { fromDateTimeInput } from './format';
 import { isReplay, isSavedFile } from './errors';
 import type { PickedFile } from './files';
-import type { CustomerInput, EntryInput, ReminderInput } from './schemas';
+import { monthRange } from './loans';
+import type { CustomerInput, EntryInput, FollowUpInput, RegistrationInput, ReminderInput } from './schemas';
 import type {
-  Attachment, AuditEntry, Customer, DashboardSummary, LedgerEntry, Profile, Reminder, Statement, TxnType,
+  Attachment, AttachmentKind, AuditEntry, BillRow, Customer, DashboardSummary, FollowUpLoan, LedgerEntry, Profile, Reminder, Statement, TxnType,
 } from './types';
 
 export const PAGE_SIZE = 20;
 
-export type CustomerSort = 'recent' | 'name' | 'balance';
 export interface CustomerQuery {
   search?: string;
-  status?: 'all' | 'active' | 'inactive';
-  balance?: 'all' | 'due' | 'advance' | 'settled';
-  sort?: CustomerSort;
+  /** YYYY-MM: only customers added in this month. */
+  month?: string;
   page?: number;
 }
 export interface EntryQuery {
@@ -62,18 +61,29 @@ export function createApi(db: SupabaseClient) {
       let query = db.from('customer_balances').select('*', { count: 'exact' });
       const search = q.search?.trim().toLowerCase();
       if (search) query = query.ilike('search_text', `%${escapeLike(search)}%`);
-      if (q.status === 'active') query = query.eq('is_active', true);
-      if (q.status === 'inactive') query = query.eq('is_active', false);
-      if (q.balance === 'due') query = query.gt('balance', 0);
-      if (q.balance === 'advance') query = query.lt('balance', 0);
-      if (q.balance === 'settled') query = query.eq('balance', 0);
-      if (q.sort === 'name') query = query.order('name');
-      else if (q.sort === 'balance') query = query.order('balance', { ascending: false });
-      else query = query.order('created_at', { ascending: false });
-      const { data, error, count } = await query.order('id').range(...page(q.page));
+      if (q.month) {
+        const { from, to } = monthRange(q.month);
+        query = query.gte('created_at', from).lt('created_at', to);
+      }
+      const { data, error, count } = await query.order('created_at', { ascending: false }).order('id').range(...page(q.page));
       if (error) throw error;
       return { rows: data as Customer[], total: count ?? 0 };
     },
+    /** When the first customer was added, or null when there are none. */
+    firstCustomerAt: async () =>
+      unwrap<{ created_at: string }[]>(await db.from('customer_balances').select('created_at').order('created_at').limit(1))[0]?.created_at ?? null,
+    loanBill: async (month: string) => {
+      const { from, to } = monthRange(month);
+      return unwrap<BillRow[]>(await db.rpc('loan_bill', { p_from: from, p_to: to }));
+    },
+
+    followUps: async () =>
+      unwrap<FollowUpLoan[]>(await db.from('follow_up_loans').select('*').order('created_at', { ascending: false }).order('id')),
+    createFollowUp: async (input: FollowUpInput) => void unwrap(await db.from('follow_up_loans').insert(input)),
+    updateFollowUp: async (id: string, input: FollowUpInput) =>
+      void unwrap(await db.from('follow_up_loans').update(input).eq('id', id).select('id').single()),
+    deleteFollowUp: async (id: string) => void unwrap(await db.from('follow_up_loans').delete().eq('id', id)),
+
     customer: async (id: string) =>
       unwrap<Customer | null>(await db.from('customer_balances').select('*').eq('id', id).maybeSingle()),
     createCustomer: async (input: CustomerInput) =>
@@ -107,20 +117,22 @@ export function createApi(db: SupabaseClient) {
     updateEntry: async (id: string, input: EntryInput) =>
       void unwrap(await db.from('transactions')
         .update({ ...input, occurred_at: fromDateTimeInput(input.occurred_at) }).eq('id', id).select('id').single()),
+    updateRegistration: async (id: string, input: RegistrationInput) =>
+      void unwrap(await db.from('transactions').update(input).eq('id', id).select('id').single()),
     deleteEntry: async (id: string) => void unwrap(await db.rpc('delete_transaction', { p_id: id })),
 
-    /** All files of a customer, or only those of one entry. */
-    async attachments(customerId: string, entryId?: string): Promise<Attachment[]> {
-      let query = db.from('attachments').select('id,customer_id,transaction_id,name,mime_type,created_at').eq('customer_id', customerId);
-      if (entryId) query = query.eq('transaction_id', entryId);
+    /** All files of a customer, or those of one entry and kind. */
+    async attachments(customerId: string, entryId?: string, kind: AttachmentKind = 'file'): Promise<Attachment[]> {
+      let query = db.from('attachments').select('id,customer_id,transaction_id,kind,name,mime_type,created_at').eq('customer_id', customerId);
+      if (entryId) query = query.eq('transaction_id', entryId).eq('kind', kind);
       return unwrap<Attachment[]>(await query.order('created_at', { ascending: false }));
     },
     /** Safe to repeat: a file or row that an earlier attempt saved counts as success. */
-    async uploadAttachment(customerId: string, f: PickedFile, entryId?: string) {
+    async uploadAttachment(customerId: string, f: PickedFile, entryId?: string, kind: AttachmentKind = 'file') {
       const stored = await files().upload(await filePath(customerId, f.id), f.body, { contentType: f.mimeType });
       if (stored.error && (stored.error as { statusCode?: string }).statusCode !== '409') throw stored.error;
       const { error } = await db.from('attachments').insert({
-        id: f.id, customer_id: customerId, transaction_id: entryId ?? null, name: f.name, mime_type: f.mimeType, size_bytes: f.body.size,
+        id: f.id, customer_id: customerId, transaction_id: entryId ?? null, kind, name: f.name, mime_type: f.mimeType, size_bytes: f.body.size,
       });
       if (error && !isSavedFile(error)) throw error;
     },

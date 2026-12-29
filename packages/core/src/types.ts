@@ -33,16 +33,40 @@ export interface LedgerEntry {
   created_at: string;
   updated_at: string;
   running_balance: number;
+  registration_name_1: string;
+  registration_name_2: string;
 }
+
+/** 'registration' is one photo per entry; 'register_value' can be many. */
+export type AttachmentKind = 'file' | 'registration' | 'register_value';
 
 export interface Attachment {
   id: string;
   customer_id: string;
   /** The ledger entry the file was added to, if any. */
   transaction_id: string | null;
+  kind: AttachmentKind;
   name: string;
   mime_type: string;
   created_at: string;
+}
+
+export interface FollowUpLoan {
+  id: string;
+  customer_name: string;
+  project_name: string;
+  loan_amount: number;
+  bank: string;
+  created_at: string;
+}
+
+export interface BillRow {
+  customer_name: string;
+  /** Entry and customer descriptions, which hold the branch, account and RLMS numbers. */
+  details: string;
+  loan_amount: number;
+  sanctioned_at: string;
+  disbursed_at: string | null;
 }
 
 export interface Reminder {

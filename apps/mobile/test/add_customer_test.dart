@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dhiya_ledger/core/api.dart';
 import 'package:dhiya_ledger/core/files.dart';
+import 'package:dhiya_ledger/core/models.dart';
 import 'package:dhiya_ledger/core/providers.dart';
 import 'package:dhiya_ledger/screens/attachment_widgets.dart';
 import 'package:dhiya_ledger/screens/customer/entry_widgets.dart';
@@ -42,7 +43,7 @@ class FakeApi implements Api {
   }
 
   @override
-  Future<void> uploadAttachment(String customerId, PickedFile f, {String? entryId}) async {
+  Future<void> uploadAttachment(String customerId, PickedFile f, {String? entryId, AttachmentKind kind = AttachmentKind.file}) async {
     if (failUpload && f.name == 'two.pdf') throw const AppException('Upload failed');
     calls.add('${f.name} $entryId');
   }

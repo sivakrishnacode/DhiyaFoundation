@@ -2,8 +2,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, Plus, Users } from 'lucide-react';
-import { formatDateTime, formatMoney } from '@dhiya/core';
+import { CalendarCheck, Plus } from 'lucide-react';
+import { formatDateTime, formatMoney, sumAmounts } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { CustomerForm } from './customer-form';
 import { Badge, Button, Empty, LoadError, RowsSkeleton, Skeleton, Stat, buttonClass } from './ui';
@@ -13,7 +13,7 @@ export function Dashboard() {
   const profile = useQuery({ queryKey: ['profile'], queryFn: () => getApi().profile() });
   const summary = useQuery({ queryKey: ['dashboard'], queryFn: () => getApi().dashboard() });
   const due = useQuery({ queryKey: ['reminders', 'next'], queryFn: () => getApi().reminders({ open: true, limit: 5 }) });
-  const owing = useQuery({ queryKey: ['customers', 'top'], queryFn: () => getApi().customers({ balance: 'due', sort: 'balance' }) });
+  const loans = useQuery({ queryKey: ['follow-ups'], queryFn: () => getApi().followUps() });
   const s = summary.data;
 
   return (
@@ -36,30 +36,15 @@ export function Dashboard() {
               {s.total_advance > 0 && <><br />{formatMoney(s.total_advance)} held as advance</>}
             </p>
           </section>
-          <section aria-label="Totals" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-2">
+          <section aria-label="Totals" className="grid grid-cols-2 gap-4 lg:col-span-2">
             <Stat label="Total debit" value={s.total_debit} tone="text-debit" hint="You gave" />
             <Stat label="Total credit" value={s.total_credit} tone="text-credit" hint="You got" />
-            <Stat label="Payments received" value={s.payments_received} />
             <Stat label="Customers" value={String(s.total_customers)} hint={`${s.active_customers} active`} />
-            <Stat label="Pending payments" value={String(s.pending_customers)} hint="Customers who owe you" />
-            <Stat label="Upcoming reminders" value={String(s.upcoming_reminders)} hint={s.overdue_reminders ? `${s.overdue_reminders} overdue` : 'None overdue'} />
+            <Stat label="Follow-up loans" value={loans.data ? String(loans.data.length) : '-'} hint={loans.data?.length ? `${formatMoney(sumAmounts(loans.data.map((l) => l.loan_amount)))} in total` : undefined} />
           </section>
         </div>
       )}
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <section className="card overflow-hidden">
-          <div className="flex items-center justify-between px-4 pt-4"><h2 className="font-semibold">Who owes you most</h2><Link href="/customers?balance=due" className="text-sm font-semibold text-brand">See all</Link></div>
-          {owing.isError ? <LoadError error={owing.error} retry={owing.refetch} /> : !owing.data ? <RowsSkeleton rows={3} /> : owing.data.rows.length === 0 ? (
-            <Empty icon={Users} title="Nothing outstanding" body="Customers with a balance to pay appear here." />
-          ) : (
-            <ul className="mt-2 divide-y divide-line">{owing.data.rows.slice(0, 5).map((c) => (
-              <li key={c.id}><Link href={`/customers/${c.id}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-canvas">
-                <span className="min-w-0"><span className="block truncate font-medium">{c.name}</span><span className="tnum text-sm text-muted">{c.mobile}</span></span>
-                <span className="tnum font-semibold text-debit">{formatMoney(c.balance)}</span>
-              </Link></li>
-            ))}</ul>
-          )}
-        </section>
+      <div className="mt-6">
         <section className="card overflow-hidden">
           <div className="flex items-center justify-between px-4 pt-4"><h2 className="font-semibold">Next reminders</h2><Link href="/reminders" className="text-sm font-semibold text-brand">See all</Link></div>
           {due.isError ? <LoadError error={due.error} retry={due.refetch} /> : !due.data ? <RowsSkeleton rows={3} /> : due.data.length === 0 ? (

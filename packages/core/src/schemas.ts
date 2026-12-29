@@ -38,6 +38,18 @@ export const entrySchema = z.object({
 });
 export type EntryInput = z.output<typeof entrySchema>;
 
+const shortText = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters`);
+export const registrationSchema = z.object({ registration_name_1: shortText(100), registration_name_2: shortText(100) });
+export type RegistrationInput = z.output<typeof registrationSchema>;
+
+export const followUpSchema = z.object({
+  customer_name: shortText(100).min(1, 'Enter the customer name'),
+  project_name: shortText(150),
+  loan_amount: amount,
+  bank: shortText(100),
+});
+export type FollowUpInput = z.output<typeof followUpSchema>;
+
 export const reminderSchema = z.object({
   description: z.string().trim().min(1, 'Describe the reminder').max(300, 'Keep this under 300 characters'),
   amount: z.union([z.literal('').transform(() => null), amount]),

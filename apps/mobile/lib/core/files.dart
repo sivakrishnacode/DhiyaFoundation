@@ -26,7 +26,7 @@ class PickedFile {
   bool get isPdf => mimeType == 'application/pdf';
 }
 
-enum FileSource { camera, photos, pdf }
+enum FileSource { camera, photo, photos, pdf }
 
 /// Returns the usable files, and the names of any that are too large or the wrong type.
 Future<({List<PickedFile> files, List<String> rejected})> pickFiles(FileSource source) async {
@@ -34,6 +34,7 @@ Future<({List<PickedFile> files, List<String> rejected})> pickFiles(FileSource s
   const side = 2000.0, quality = 80;
   final chosen = switch (source) {
     FileSource.camera => [?await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: side, maxHeight: side, imageQuality: quality)],
+    FileSource.photo => [?await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: side, maxHeight: side, imageQuality: quality)],
     FileSource.photos => await ImagePicker().pickMultiImage(maxWidth: side, maxHeight: side, imageQuality: quality),
     FileSource.pdf => [
       for (final f in await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'])) f.xFile,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/api.dart';
+import '../core/files.dart';
 import '../core/format.dart';
 import '../core/models.dart';
 import '../core/providers.dart';
@@ -12,7 +13,7 @@ import '../core/theme.dart';
 import '../widgets/common.dart';
 import 'customer_form.dart';
 
-const _blank = (search: '', status: 'all', balance: 'all', sort: 'recent');
+const _blank = (search: '', month: '');
 
 class CustomersScreen extends ConsumerStatefulWidget {
   const CustomersScreen({super.key});
@@ -24,6 +25,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   final _search = TextEditingController();
   Timer? _debounce;
   CustomerQuery _q = _blank;
+  String? _downloading;
 
   @override
   void dispose() {
@@ -32,35 +34,31 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     super.dispose();
   }
 
-  void _set({String? search, String? status, String? balance, String? sort}) => setState(
-    () => _q = (search: search ?? _q.search, status: status ?? _q.status, balance: balance ?? _q.balance, sort: sort ?? _q.sort),
-  );
+  void _set({String? search, String? month}) => setState(() => _q = (search: search ?? _q.search, month: month ?? _q.month));
+
+  Future<void> _downloadBill(String month) async {
+    if (_downloading != null) return;
+    setState(() => _downloading = month);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await ref.read(apiProvider).billDocx(month);
+      const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (await saveToDevice('Bill-$month.docx', type, bytes)) {
+        messenger.showSnackBar(const SnackBar(content: Text('Word file saved to your phone')));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e)), backgroundColor: AppColors.debit));
+    }
+    if (mounted) setState(() => _downloading = null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(customersProvider(_q));
-    final filtered = _q.search.isNotEmpty || _q.status != 'all' || _q.balance != 'all';
-    Widget chip(String label, bool selected, VoidCallback onTap) => Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onTap()),
-    );
+    final now = DateTime.now();
+    final months = monthsSince(ref.watch(firstCustomerProvider).value ?? now, now);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Customers'),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Sort',
-            icon: const Icon(Icons.sort),
-            initialValue: _q.sort,
-            onSelected: (v) => _set(sort: v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'recent', child: Text('Newest first')),
-              PopupMenuItem(value: 'name', child: Text('Name')),
-              PopupMenuItem(value: 'balance', child: Text('Highest due')),
-            ],
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Customers')),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'customers-add',
         onPressed: () => addCustomer(context),
@@ -81,18 +79,19 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               },
             ),
           ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                chip('Owes you', _q.balance == 'due', () => _set(balance: _q.balance == 'due' ? 'all' : 'due')),
-                chip('Advance', _q.balance == 'advance', () => _set(balance: _q.balance == 'advance' ? 'all' : 'advance')),
-                chip('Settled', _q.balance == 'settled', () => _set(balance: _q.balance == 'settled' ? 'all' : 'settled')),
-                chip('Active', _q.status == 'active', () => _set(status: _q.status == 'active' ? 'all' : 'active')),
-                chip('Inactive', _q.status == 'inactive', () => _set(status: _q.status == 'inactive' ? 'all' : 'inactive')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: DropdownButtonFormField<String>(
+              // A new key shows the month again after the filter is cleared.
+              key: ValueKey(_q.month),
+              initialValue: months.contains(_q.month) ? _q.month : '',
+              isExpanded: true,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.calendar_month_outlined)),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('All months')),
+                for (final m in months) DropdownMenuItem(value: m, child: Text(monthName(m))),
               ],
+              onChanged: (m) => _set(month: m ?? ''),
             ),
           ),
           Expanded(
@@ -118,17 +117,17 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                             child: AsyncView(
                               list,
                               skeletonRows: 7,
-                              builder: (_) => filtered
+                              builder: (_) => _q != _blank
                                   ? EmptyState(
                                       icon: Icons.search_off,
                                       title: 'No customers match',
-                                      body: 'Try another name or number, or clear the filters.',
+                                      body: 'Try another name, number or month.',
                                       action: OutlinedButton(
                                         onPressed: () {
                                           _search.clear();
                                           setState(() => _q = _blank);
                                         },
-                                        child: const Text('Clear filters'),
+                                        child: const Text('Show all customers'),
                                       ),
                                     )
                                   : const EmptyState(
@@ -157,7 +156,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
         return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
       }
       final c = page.rows[i];
-      return Panel(
+      final month = monthOf(c.createdAt);
+      final row = Panel(
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           leading: CircleAvatar(
@@ -176,6 +176,30 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
           ),
           onTap: () => context.push('/customers/${c.id}?tab=ledger'),
         ),
+      );
+      if (i > 0 && monthOf(page.rows[i - 1].createdAt) == month) return row;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(monthName(month), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _downloading == null ? () => _downloadBill(month) : null,
+                icon: _downloading == month
+                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.file_download_outlined, size: 20),
+                label: const Text('Word bill'),
+              ),
+            ],
+          ),
+          row,
+        ],
       );
     },
   );

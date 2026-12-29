@@ -23,6 +23,14 @@ void main() {
     expect(fromIst(toIst(at)), at);
   });
 
+  test('months are in IST', () {
+    expect(monthsSince(DateTime.utc(2026, 10, 31, 19), DateTime.utc(2027, 1, 5)), ['2027-01', '2026-12', '2026-11']);
+    final range = monthRange('2026-12');
+    expect(range.from.toIso8601String(), '2026-11-30T18:30:00.000Z');
+    expect(range.to.toIso8601String(), '2026-12-31T18:30:00.000Z');
+    expect(monthName('2026-12'), 'December 2026');
+  });
+
   test('WhatsApp numbers', () {
     expect('${whatsappUri('9876543210', 'a & b')}', 'https://wa.me/919876543210?text=a%20%26%20b');
     expect('${whatsappUri('+6591234567', 'x')}', contains('/6591234567?'));

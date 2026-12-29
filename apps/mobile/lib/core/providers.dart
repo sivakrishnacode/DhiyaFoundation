@@ -28,7 +28,7 @@ final liveSyncProvider = Provider.autoDispose<void>((ref) {
   }
 
   final channel = db.channel('ledger');
-  for (final table in ['customers', 'transactions', 'reminders']) {
+  for (final table in ['customers', 'transactions', 'reminders', 'follow_up_loans']) {
     channel.onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: table, callback: refresh);
   }
   channel.subscribe();
@@ -45,18 +45,16 @@ Api _read(Ref ref) {
 
 final profileProvider = FutureProvider.autoDispose<Profile>((ref) => _read(ref).profile());
 final dashboardProvider = FutureProvider.autoDispose<Dashboard>((ref) => _read(ref).dashboard());
-final topDueProvider = FutureProvider.autoDispose<List<Customer>>(
-  (ref) async =>
-      (await _read(ref).customers((search: '', status: 'all', balance: 'due', sort: 'balance'))).rows.take(5).toList(),
-);
+final followUpsProvider = FutureProvider.autoDispose<List<FollowUpLoan>>((ref) => _read(ref).followUps());
+final firstCustomerProvider = FutureProvider.autoDispose<DateTime?>((ref) => _read(ref).firstCustomerAt());
 final customerProvider = FutureProvider.autoDispose.family<Customer?, String>((ref, id) => _read(ref).customer(id));
 final remindersProvider = FutureProvider.autoDispose.family<List<Reminder>, String?>(
   (ref, customerId) => _read(ref).reminders(customerId: customerId),
 );
-/// All files of a customer, or only those of one entry.
+/// All files of a customer, or those of one entry and kind.
 final attachmentsProvider = FutureProvider.autoDispose
-    .family<List<Attachment>, ({String customerId, String? entryId})>(
-      (ref, q) => _read(ref).attachments(q.customerId, entryId: q.entryId),
+    .family<List<Attachment>, ({String customerId, String? entryId, AttachmentKind kind})>(
+      (ref, q) => _read(ref).attachments(q.customerId, entryId: q.entryId, kind: q.kind),
     );
 final customerAuditProvider = FutureProvider.autoDispose.family<List<AuditEntry>, String>(
   (ref, id) => _read(ref).audit(customerId: id),

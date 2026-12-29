@@ -14,11 +14,11 @@ void _showError(ScaffoldMessengerState messenger, String text) => messenger
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text), backgroundColor: AppColors.debit));
 
-/// Camera, photos and PDF buttons. Photos and PDFs allow several at once.
+/// Camera, photos and PDF buttons. Photos and PDFs allow several at once, unless [single].
 class AddFileButtons extends StatelessWidget {
-  const AddFileButtons({super.key, required this.onPicked, this.enabled = true});
+  const AddFileButtons({super.key, required this.onPicked, this.enabled = true, this.photosOnly = false, this.single = false});
   final ValueChanged<List<PickedFile>> onPicked;
-  final bool enabled;
+  final bool enabled, photosOnly, single;
 
   Future<void> _pick(BuildContext context, FileSource source) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -31,7 +31,7 @@ class AddFileButtons extends StatelessWidget {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Some files were not added'),
-            content: Text('${result.rejected.join('\n')}\n\nUse photos or PDFs up to 10 MB each.'),
+            content: Text('${result.rejected.join('\n')}\n\nUse photos${photosOnly ? '' : ' or PDFs'} up to 10 MB each.'),
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
           ),
         );
@@ -46,10 +46,10 @@ class AddFileButtons extends StatelessWidget {
     spacing: 8,
     runSpacing: 4,
     children: [
-      for (final (source, icon, label) in const [
+      for (final (source, icon, label) in [
         (FileSource.camera, Icons.photo_camera_outlined, 'Camera'),
-        (FileSource.photos, Icons.photo_library_outlined, 'Photos'),
-        (FileSource.pdf, Icons.picture_as_pdf_outlined, 'PDF'),
+        if (single) (FileSource.photo, Icons.photo_outlined, 'Photo') else (FileSource.photos, Icons.photo_library_outlined, 'Photos'),
+        if (!photosOnly) (FileSource.pdf, Icons.picture_as_pdf_outlined, 'PDF'),
       ])
         ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: enabled ? () => _pick(context, source) : null),
     ],
@@ -77,11 +77,7 @@ class PickedFileList extends StatelessWidget {
                   ),
           ),
           title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: IconButton(
-            tooltip: 'Remove ${f.name}',
-            icon: const Icon(Icons.close),
-            onPressed: onRemove == null ? null : () => onRemove!(f),
-          ),
+          trailing: IconButton(tooltip: 'Remove ${f.name}', icon: const Icon(Icons.close), onPressed: onRemove == null ? null : () => onRemove!(f)),
         ),
     ],
   );
@@ -128,10 +124,12 @@ class _FileFieldState extends State<FileField> {
 }
 
 /// Saved photos and PDFs of a customer, or of one entry: add, open, download and delete.
+/// The other kinds hold photos only.
 class AttachmentsPanel extends ConsumerStatefulWidget {
-  const AttachmentsPanel(this.customerId, {super.key, this.entryId});
+  const AttachmentsPanel(this.customerId, {super.key, this.entryId, this.kind = AttachmentKind.file});
   final String customerId;
   final String? entryId;
+  final AttachmentKind kind;
   @override
   ConsumerState<AttachmentsPanel> createState() => _AttachmentsPanelState();
 }
@@ -169,7 +167,7 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
 
   Future<String> _upload(Api api, List<PickedFile> files) async {
     for (final f in files) {
-      await api.uploadAttachment(widget.customerId, f, entryId: widget.entryId);
+      await api.uploadAttachment(widget.customerId, f, entryId: widget.entryId, kind: widget.kind);
     }
     return files.length == 1 ? 'File added' : '${files.length} files added';
   }
@@ -188,9 +186,7 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
           appBar: AppBar(title: Text(a.name)),
           body: InteractiveViewer(
             maxScale: 6,
-            child: Center(
-              child: Image.memory(bytes, errorBuilder: (_, _, _) => const Text('This phone cannot show this photo. Download it instead.')),
-            ),
+            child: Center(child: Image.memory(bytes, errorBuilder: (_, _, _) => const Text('This phone cannot show this photo. Download it instead.'))),
           ),
         ),
       ),
@@ -198,8 +194,7 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
     return null;
   });
 
-  void _download(Attachment a) =>
-      _run((api) async => await saveToDevice(a.name, a.mimeType, await api.downloadAttachment(a)) ? 'Saved to your phone' : null);
+  void _download(Attachment a) => _run((api) async => await saveToDevice(a.name, a.mimeType, await api.downloadAttachment(a)) ? 'Saved to your phone' : null);
 
   Future<void> _delete(Attachment a) async {
     final ok = await confirmDelete(context, title: 'Delete this file?', body: '${a.name} will be deleted. You cannot undo this.');
@@ -211,54 +206,67 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_busy) const LinearProgressIndicator(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: AddFileButtons(onPicked: _add, enabled: !_busy),
-        ),
-        if (_message case final message?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(message, style: TextStyle(color: _failed ? AppColors.debit : AppColors.credit)),
+  Widget build(BuildContext context) {
+    final files = ref.watch(attachmentsProvider((customerId: widget.customerId, entryId: widget.entryId, kind: widget.kind)));
+    final photosOnly = widget.kind != AttachmentKind.file, single = widget.kind == AttachmentKind.registration;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_busy) const LinearProgressIndicator(),
+          if (!single || (files.value?.isEmpty ?? true))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: AddFileButtons(onPicked: _add, enabled: !_busy && (!single || files.hasValue), photosOnly: photosOnly, single: single),
             ),
+          if (_message case final message?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(message, style: TextStyle(color: _failed ? AppColors.debit : AppColors.credit)),
+              ),
+            ),
+          AsyncView(
+            files,
+            skeletonRows: 1,
+            builder: (rows) => rows.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    child: Text(
+                      single
+                          ? 'No photo yet.'
+                          : photosOnly
+                          ? 'No photos yet.'
+                          : 'No photos or PDFs yet.',
+                      style: const TextStyle(color: AppColors.muted),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (final a in rows)
+                        ListTile(
+                          leading: Icon(a.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: a.isPdf ? AppColors.debit : AppColors.brand),
+                          title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(formatDateTime(a.createdAt)),
+                          onTap: _busy ? null : () => _open(a),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Download ${a.name}',
+                                icon: const Icon(Icons.download_outlined),
+                                onPressed: _busy ? null : () => _download(a),
+                              ),
+                              IconButton(tooltip: 'Delete ${a.name}', icon: const Icon(Icons.delete_outline), onPressed: _busy ? null : () => _delete(a)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
           ),
-        AsyncView(
-          ref.watch(attachmentsProvider((customerId: widget.customerId, entryId: widget.entryId))),
-          skeletonRows: 1,
-          builder: (rows) => rows.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: Text('No photos or PDFs yet.', style: TextStyle(color: AppColors.muted)),
-                )
-              : Column(
-                  children: [
-                    for (final a in rows)
-                      ListTile(
-                        leading: Icon(
-                          a.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-                          color: a.isPdf ? AppColors.debit : AppColors.brand,
-                        ),
-                        title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(formatDateTime(a.createdAt)),
-                        onTap: _busy ? null : () => _open(a),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(tooltip: 'Download ${a.name}', icon: const Icon(Icons.download_outlined), onPressed: _busy ? null : () => _download(a)),
-                            IconButton(tooltip: 'Delete ${a.name}', icon: const Icon(Icons.delete_outline), onPressed: _busy ? null : () => _delete(a)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

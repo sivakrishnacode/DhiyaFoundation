@@ -49,8 +49,10 @@ class LedgerEntry {
       mode = PaymentMode.parse(j['payment_mode']),
       reference = j['reference'] as String?,
       notes = j['notes'] as String,
+      registrationName1 = j['registration_name_1'] as String? ?? '',
+      registrationName2 = j['registration_name_2'] as String? ?? '',
       runningBalance = _d(j['running_balance']);
-  final String id, customerId, notes;
+  final String id, customerId, notes, registrationName1, registrationName2;
   final bool isCredit, isPayment;
   final double amount, runningBalance;
   final DateTime occurredAt;
@@ -80,6 +82,30 @@ class Reminder {
   final DateTime dueAt;
   final ReminderStatus status;
   bool get isDone => status == ReminderStatus.completed;
+}
+
+/// [registration] is one photo per entry; [registerValue] can be many.
+enum AttachmentKind {
+  file('file'),
+  registration('registration'),
+  registerValue('register_value');
+
+  const AttachmentKind(this.value);
+  final String value;
+}
+
+/// A loan still being worked on. It is not linked to a customer or the ledger.
+class FollowUpLoan {
+  FollowUpLoan.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as String,
+      customerName = j['customer_name'] as String,
+      projectName = j['project_name'] as String,
+      amount = _d(j['loan_amount']),
+      bank = j['bank'] as String,
+      createdAt = _t(j['created_at'])!;
+  final String id, customerName, projectName, bank;
+  final double amount;
+  final DateTime createdAt;
 }
 
 class Attachment {
