@@ -49,10 +49,10 @@ GoRouter buildRouter() {
           branch('/customers', const CustomersScreen()),
           branch('/follow-ups', const FollowUpsScreen()),
           branch('/sanctions', const SanctionsScreen()),
-          branch('/reminders', const RemindersScreen()),
           branch('/settings', const SettingsScreen()),
         ],
       ),
+      GoRoute(path: '/reminders', parentNavigatorKey: root, builder: (_, _) => const RemindersScreen()),
       GoRoute(
         path: '/customers/:id',
         parentNavigatorKey: root,

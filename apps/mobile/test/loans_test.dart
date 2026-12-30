@@ -6,11 +6,14 @@ import 'package:dhiya_ledger/screens/customer/entry_widgets.dart';
 import 'package:dhiya_ledger/screens/customers_screen.dart';
 import 'package:dhiya_ledger/screens/dashboard_screen.dart';
 import 'package:dhiya_ledger/screens/follow_ups_screen.dart';
+import 'package:dhiya_ledger/screens/reminders_screen.dart';
 import 'package:dhiya_ledger/screens/sanctions_screen.dart';
+import 'package:dhiya_ledger/screens/settings_screen.dart';
 import 'package:dhiya_ledger/screens/share_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 Customer customer(String name, String addedOn) => Customer.fromJson({
   'id': name, 'code': 'CUS', 'name': name, 'mobile': '9876543210', 'description': '', 'is_active': true, 'added_on': addedOn,
@@ -136,6 +139,25 @@ void main() {
     expect((api.sanctionRows.single['applicant'], api.sanctionRows.single['disbursement_amount']), ('Ravi', '4000000'));
     expect(find.text('Co-applicant: Meena'), findsOneWidget);
     expect(find.byType(ShareTableButton), findsOneWidget);
+  });
+
+  testWidgets('reminders open from settings and go back to it', (tester) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SettingsScreen()),
+        GoRoute(path: '/reminders', builder: (_, _) => const RemindersScreen()),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(overrides: [apiProvider.overrideWithValue(FakeApi())], child: MaterialApp.router(theme: buildTheme(), routerConfig: router)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reminders'));
+    await tester.pumpAndSettle();
+    expect(find.text('No reminders here'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Change password'), findsWidgets);
   });
 
   testWidgets('a long list becomes several pictures', (tester) async {

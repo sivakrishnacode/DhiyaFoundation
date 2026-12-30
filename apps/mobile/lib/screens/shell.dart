@@ -44,12 +44,12 @@ class _AppShellState extends ConsumerState<AppShell> {
           const NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Customers'),
           const NavigationDestination(icon: Icon(Icons.handshake_outlined), selectedIcon: Icon(Icons.handshake), label: 'Follow-ups', tooltip: 'Follow-up loans'),
           const NavigationDestination(icon: Icon(Icons.verified_outlined), selectedIcon: Icon(Icons.verified), label: 'Sanctions'),
+          // Reminders are opened from Settings, so its icon shows how many are overdue.
           NavigationDestination(
-            icon: Badge(isLabelVisible: overdue > 0, label: Text('$overdue'), child: const Icon(Icons.notifications_outlined)),
-            selectedIcon: const Icon(Icons.notifications),
-            label: 'Reminders',
+            icon: Badge(isLabelVisible: overdue > 0, label: Text('$overdue'), child: const Icon(Icons.settings_outlined)),
+            selectedIcon: const Icon(Icons.settings),
+            label: 'Settings',
           ),
-          const NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
         ],
       ),
     );

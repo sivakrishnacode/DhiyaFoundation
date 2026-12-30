@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/models.dart';
 import '../core/notifications.dart';
 import '../core/providers.dart';
+import '../core/theme.dart';
 import '../core/validators.dart';
 import '../widgets/common.dart';
 
@@ -16,6 +18,21 @@ class SettingsScreen extends ConsumerWidget {
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Panel(
+          child: ListTile(
+            leading: const Icon(Icons.notifications_outlined, color: AppColors.brand),
+            title: const Text('Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (ref.watch(dashboardProvider).value case final d? when d.overdue > 0) Tag('${d.overdue} overdue', AppColors.debit, AppColors.debitSoft),
+                const Icon(Icons.chevron_right, color: AppColors.muted),
+              ],
+            ),
+            onTap: () => context.push('/reminders'),
+          ),
+        ),
+        const SizedBox(height: 16),
         Panel(
           padding: const EdgeInsets.all(16),
           child: AsyncView(ref.watch(profileProvider), builder: (p) => _BusinessForm(p)),
