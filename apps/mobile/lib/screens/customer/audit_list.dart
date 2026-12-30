@@ -5,7 +5,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 
 const _labels = {
-  'name': 'Name', 'mobile': 'Mobile', 'address': 'Address', 'email': 'Email', 'is_active': 'Active',
+  'name': 'Name', 'mobile': 'Mobile', 'address': 'Address', 'email': 'Email', 'is_active': 'Active', 'added_on': 'Date added',
   'amount': 'Amount', 'type': 'Type', 'occurred_at': 'Date', 'payment_mode': 'Mode', 'reference': 'Reference',
   'registration_name_1': 'Registration name 1', 'registration_name_2': 'Registration name 2',
   'notes': 'Notes', 'description': 'Description', 'due_at': 'Due', 'completed_at': 'Completed',

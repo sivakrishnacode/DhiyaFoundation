@@ -38,7 +38,7 @@ class DetailsTab extends ConsumerWidget {
               ('Mobile number', c.mobile),
               ('Description', c.description.isEmpty ? 'Not added' : c.description),
               ('Customer ID', c.code),
-              ('Created', formatDateTime(c.createdAt)),
+              ('Date added', formatDate(c.addedOn)),
             ]) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),

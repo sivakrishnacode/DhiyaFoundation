@@ -22,6 +22,13 @@ String formatDate(DateTime at) => DateFormat('dd MMM yyyy').format(toIst(at));
 String formatDateTime(DateTime at) => DateFormat('dd MMM yyyy, h:mm a').format(toIst(at));
 String isoDay(DateTime wall) => DateFormat('yyyy-MM-dd').format(wall);
 
+/// A date without a time, kept as midnight UTC so that it is the same day in IST.
+DateTime parseDay(String day) => DateTime.parse('${day}T00:00:00Z');
+DateTime today() {
+  final now = toIst(DateTime.now());
+  return DateTime.utc(now.year, now.month, now.day);
+}
+
 DateTime startOfDay(DateTime wall) => fromIst(DateTime.utc(wall.year, wall.month, wall.day));
 
 /// Exclusive bound that includes the whole of [wall].
@@ -32,10 +39,10 @@ String monthOf(DateTime at) => DateFormat('yyyy-MM').format(toIst(at));
 DateTime _firstDay(String month) => DateTime.parse('$month-01T00:00:00Z');
 String monthName(String month) => DateFormat('MMMM yyyy').format(_firstDay(month));
 
-/// The start, and the start of the next month.
-({DateTime from, DateTime to}) monthRange(String month) {
+/// Its first day and that of the next month, for date columns.
+({String from, String to}) monthDays(String month) {
   final first = _firstDay(month);
-  return (from: startOfDay(first), to: startOfDay(DateTime.utc(first.year, first.month + 1)));
+  return (from: isoDay(first), to: isoDay(DateTime.utc(first.year, first.month + 1)));
 }
 
 /// Newest first, from the month of [first] to that of [now].

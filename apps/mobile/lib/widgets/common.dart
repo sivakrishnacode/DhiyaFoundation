@@ -382,6 +382,24 @@ class DateTimeField extends StatelessWidget {
   );
 }
 
+/// Picks a date without a time.
+class DayField extends StatelessWidget {
+  const DayField({super.key, required this.value, required this.onChanged});
+  final DateTime value;
+  final ValueChanged<DateTime> onChanged;
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, minimumSize: const Size.fromHeight(50)),
+    icon: const Icon(Icons.event_outlined, size: 20),
+    label: Text(formatDate(value)),
+    onPressed: () async {
+      final last = today().isBefore(value) ? value : today();
+      final date = await showDatePicker(context: context, initialDate: value, firstDate: DateTime.utc(2000), lastDate: last);
+      if (date != null) onChanged(DateTime.utc(date.year, date.month, date.day));
+    },
+  );
+}
+
 class DateRangeChips extends StatelessWidget {
   const DateRangeChips({super.key, required this.from, required this.to, required this.onChanged});
   final DateTime? from, to;

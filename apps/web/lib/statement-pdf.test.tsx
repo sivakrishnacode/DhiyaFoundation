@@ -9,7 +9,7 @@ const entry = (i: number): LedgerEntry => ({
   notes: i === 1 ? 'அரிசி மூட்டை' : '', created_at: '', updated_at: '', registration_name_1: '', registration_name_2: '', running_balance: i,
 });
 const data: Statement = {
-  customer: { id: 'c', code: 'CUS-0001', name: 'மீனா Meena', mobile: '9876543210', description: '', is_active: true, created_at: '', updated_at: '', total_credit: 0, total_debit: 0, total_received: 0, balance: 0, last_transaction_at: null },
+  customer: { id: 'c', code: 'CUS-0001', name: 'மீனா Meena', mobile: '9876543210', description: '', is_active: true, added_on: '2026-04-01', created_at: '', updated_at: '', total_credit: 0, total_debit: 0, total_received: 0, balance: 0, last_transaction_at: null },
   business: { name: 'Sri Stores', phone: null }, from: null, to: null,
   opening_balance: 0, total_debit: 123456.5, total_credit: 100, total_received: 100, closing_balance: 123356.5,
   entries: Array.from({ length: 80 }, (_, i) => entry(i)),

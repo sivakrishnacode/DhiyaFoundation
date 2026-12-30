@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dhiya_ledger/core/api.dart';
 import 'package:dhiya_ledger/core/files.dart';
+import 'package:dhiya_ledger/core/format.dart';
 import 'package:dhiya_ledger/core/models.dart';
 import 'package:dhiya_ledger/core/providers.dart';
 import 'package:dhiya_ledger/screens/attachment_widgets.dart';
@@ -112,6 +113,7 @@ void main() {
     expect(api.savedCustomer!['mobile'], '9876543210');
     expect((api.savedEntry!['type'], api.savedEntry!['amount']), ('debit', '1500.50'));
     expect((api.savedCustomer!['description'], api.savedEntry!['notes']), ('Rice bags', 'Rice bags'));
+    expect(api.savedCustomer!['added_on'], isoDay(toIst(DateTime.now())));
     expect(result, 'c1');
   });
 

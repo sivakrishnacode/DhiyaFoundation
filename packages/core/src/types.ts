@@ -10,6 +10,8 @@ export interface Customer {
   mobile: string;
   description: string;
   is_active: boolean;
+  /** YYYY-MM-DD: decides the month the customer is listed and billed under. */
+  added_on: string;
   created_at: string;
   updated_at: string;
   total_credit: number;
@@ -58,6 +60,19 @@ export interface FollowUpLoan {
   loan_amount: number;
   bank: string;
   created_at: string;
+}
+
+export interface Sanction {
+  id: string;
+  /** YYYY-MM-DD */
+  sanctioned_on: string;
+  reference: string;
+  applicant: string;
+  co_applicant: string;
+  registration_name: string;
+  flat: string;
+  sanction_amount: number;
+  disbursement_amount: number | null;
 }
 
 export interface BillRow {

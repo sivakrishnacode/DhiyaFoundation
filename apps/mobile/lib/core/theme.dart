@@ -101,6 +101,8 @@ ThemeData buildTheme() {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       indicatorColor: AppColors.brandSoft,
+      // Small enough for six names side by side.
+      labelTextStyle: WidgetStatePropertyAll(TextStyle(fontFamily: 'Figtree', fontSize: 10.5, fontWeight: FontWeight.w500, color: AppColors.ink)),
     ),
     tabBarTheme: const TabBarThemeData(
       labelColor: AppColors.brand,

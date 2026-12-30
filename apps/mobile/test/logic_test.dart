@@ -25,9 +25,8 @@ void main() {
 
   test('months are in IST', () {
     expect(monthsSince(DateTime.utc(2026, 10, 31, 19), DateTime.utc(2027, 1, 5)), ['2027-01', '2026-12', '2026-11']);
-    final range = monthRange('2026-12');
-    expect(range.from.toIso8601String(), '2026-11-30T18:30:00.000Z');
-    expect(range.to.toIso8601String(), '2026-12-31T18:30:00.000Z');
+    expect(monthDays('2026-12'), (from: '2026-12-01', to: '2027-01-01'));
+    expect(monthOf(parseDay('2026-12-01')), '2026-12');
     expect(monthName('2026-12'), 'December 2026');
   });
 

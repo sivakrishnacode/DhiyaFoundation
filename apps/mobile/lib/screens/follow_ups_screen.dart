@@ -7,6 +7,7 @@ import '../core/providers.dart';
 import '../core/theme.dart';
 import '../core/validators.dart';
 import '../widgets/common.dart';
+import 'share_table.dart';
 
 /// Loans still being worked on. They are not linked to customers or the ledger.
 class FollowUpsScreen extends ConsumerWidget {
@@ -28,9 +29,24 @@ class FollowUpsScreen extends ConsumerWidget {
     await runWrite(context, ref, (api) => api.deleteFollowUp(l.id), done: 'Follow-up loan deleted');
   }
 
+  static TableImage _table(List<FollowUpLoan> loans) => TableImage(
+    title: 'Follow-up loans',
+    columns: const ['No.', 'Customer name', 'Project name', 'Bank', 'Date', 'Loan amount'],
+    amounts: 1,
+    rows: [
+      for (final (i, l) in loans.indexed) ['${i + 1}', l.customerName, l.projectName, l.bank, formatDate(l.createdAt), formatMoney(l.amount)],
+    ],
+    total: ['', 'Total', '', '', '', formatMoney(sumAmounts(loans.map((l) => l.amount)))],
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Follow-up loans')),
+    appBar: AppBar(
+      title: const Text('Follow-up loans'),
+      actions: [
+        if (ref.watch(followUpsProvider).value case final loans? when loans.isNotEmpty) ShareTableButton(_table(loans), file: 'follow-up-loans'),
+      ],
+    ),
     floatingActionButton: FloatingActionButton.extended(
       heroTag: 'follow-ups-add',
       onPressed: () => _form(context),

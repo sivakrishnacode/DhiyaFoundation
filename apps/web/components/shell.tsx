@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, HandCoins, LayoutDashboard, LogOut, Settings, Users, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, BellRing, HandCoins, LayoutDashboard, LogOut, Settings, Users, type LucideIcon } from 'lucide-react';
 import { formatDateTime } from '@dhiya/core';
 import { getApi, getDb } from '@/lib/client';
 import { Brand } from './brand';
@@ -12,6 +12,7 @@ const NAV: { href: string; label: string; short?: string; icon: LucideIcon }[] =
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/customers', label: 'Customers', icon: Users },
   { href: '/follow-ups', label: 'Follow-up loans', short: 'Follow-ups', icon: HandCoins },
+  { href: '/sanctions', label: 'Sanctions', icon: BadgeCheck },
   { href: '/reminders', label: 'Reminders', icon: BellRing },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -29,7 +30,7 @@ function useLiveSync() {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = () => { clearTimeout(timer); timer = setTimeout(() => client.invalidateQueries(), 250); };
     const channel = db.channel('ledger');
-    for (const table of ['customers', 'transactions', 'reminders', 'follow_up_loans']) {
+    for (const table of ['customers', 'transactions', 'reminders', 'follow_up_loans', 'sanctions']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, refresh);
     }
     channel.subscribe();
@@ -78,10 +79,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <button type="button" onClick={signOut} className="flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium text-muted hover:bg-canvas hover:text-ink"><LogOut size={19} aria-hidden />Sign out</button>
       </aside>
       <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">{children}</main>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map(({ href, label, short, icon: Icon }) => (
           <Link key={href} href={href} aria-current={active(href) ? 'page' : undefined}
-            className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${active(href) ? 'text-brand' : 'text-muted'}`}>
+            className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active(href) ? 'text-brand' : 'text-muted'}`}>
             <Icon size={21} aria-hidden />{short ?? label}
             {href === '/reminders' && overdue > 0 && <span className="absolute right-[28%] top-2 size-2 rounded-full bg-debit" />}
           </Link>

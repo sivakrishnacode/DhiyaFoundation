@@ -5,6 +5,7 @@ import { HandCoins, Pencil, Plus, Trash2 } from 'lucide-react';
 import { followUpSchema, formatDate, formatMoney, sumAmounts, type FollowUpInput, type FollowUpLoan } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { useForm } from '@/lib/use-form';
+import { ShareTable } from './share-table';
 import { useToast } from './toast';
 import { Button, ConfirmDelete, Empty, IconButton, LoadError, Modal, RowsSkeleton, TextField } from './ui';
 
@@ -49,7 +50,13 @@ export function FollowUps() {
           <h1 className="text-2xl font-semibold">Follow-up loans</h1>
           {list.data && list.data.length > 0 && <p className="tnum text-sm text-muted">{list.data.length} {list.data.length === 1 ? 'loan' : 'loans'}, {formatMoney(sumAmounts(list.data.map((l) => l.loan_amount)))} in total</p>}
         </div>
-        {add}
+        <div className="flex gap-2">
+          {list.data && list.data.length > 0 && <ShareTable title="Follow-up loans" file="follow-up-loans"
+            columns={[{ label: 'No.' }, { label: 'Customer name' }, { label: 'Project name' }, { label: 'Bank' }, { label: 'Date' }, { label: 'Loan amount', right: true }]}
+            rows={list.data.map((l, i) => [String(i + 1), l.customer_name, l.project_name, l.bank, formatDate(l.created_at), formatMoney(l.loan_amount)])}
+            total={['', 'Total', '', '', '', formatMoney(sumAmounts(list.data.map((l) => l.loan_amount)))]} />}
+          {add}
+        </div>
       </header>
       <div className="card overflow-hidden" aria-busy={list.isFetching}>
         {list.isError ? <LoadError error={list.error} retry={list.refetch} /> : !list.data ? <RowsSkeleton /> : list.data.length === 0 ? (

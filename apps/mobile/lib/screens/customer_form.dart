@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/files.dart';
+import '../core/format.dart';
 import '../core/models.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
@@ -35,6 +36,7 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
   final _amount = TextEditingController();
   final _requestId = const Uuid().v4();
   DateTime _at = DateTime.now();
+  late DateTime _addedOn = widget.customer?.addedOn ?? today();
   bool _isCredit = false;
   final _files = <PickedFile>[];
 
@@ -56,6 +58,8 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
       'name': _name.text.trim(),
       'mobile': Validate.cleanMobile(_mobile.text),
       'description': _description.text.trim(),
+      // A new customer belongs to the month of the date chosen here, also without an amount.
+      'added_on': isoDay(widget.customer == null ? toIst(_at) : _addedOn),
     };
     final amount = Validate.cleanAmount(_amount.text);
     final existing = widget.customer;
@@ -161,7 +165,10 @@ class _CustomerFormState extends ConsumerState<CustomerForm> with SheetForm {
           'Mobile number',
           child: TextFormField(controller: _mobile, keyboardType: TextInputType.phone, textInputAction: TextInputAction.next, validator: Validate.mobile),
         ),
-        if (widget.customer == null) ..._firstEntry(),
+        if (widget.customer == null)
+          ..._firstEntry()
+        else
+          LabeledField('Date added', child: DayField(value: _addedOn, onChanged: (v) => setState(() => _addedOn = v))),
         LabeledField(
           'Description (optional)',
           child: TextFormField(controller: _description, maxLength: 500, minLines: 1, maxLines: 3, decoration: const InputDecoration(counterText: '')),

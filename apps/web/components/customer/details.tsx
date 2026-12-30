@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { History, Pencil, Trash2 } from 'lucide-react';
-import { formatDateTime, type Customer } from '@dhiya/core';
+import { formatDate, type Customer } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { CustomerForm } from '../customer-form';
 import { Attachments } from '../files';
@@ -27,7 +27,7 @@ export function Details({ customer: c }: { customer: Customer }) {
   });
   const rows = [
     ['Customer name', c.name], ['Mobile number', c.mobile],
-    ['Description', c.description || 'Not added'], ['Customer ID', c.code], ['Created', formatDateTime(c.created_at)],
+    ['Description', c.description || 'Not added'], ['Customer ID', c.code], ['Date added', formatDate(c.added_on)],
   ];
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">

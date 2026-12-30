@@ -10,6 +10,7 @@ import 'screens/customers_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/follow_ups_screen.dart';
 import 'screens/reminders_screen.dart';
+import 'screens/sanctions_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/shell.dart';
 
@@ -47,6 +48,7 @@ GoRouter buildRouter() {
           branch('/', const DashboardScreen()),
           branch('/customers', const CustomersScreen()),
           branch('/follow-ups', const FollowUpsScreen()),
+          branch('/sanctions', const SanctionsScreen()),
           branch('/reminders', const RemindersScreen()),
           branch('/settings', const SettingsScreen()),
         ],

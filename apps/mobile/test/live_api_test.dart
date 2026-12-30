@@ -74,6 +74,12 @@ void main() {
     await api.deleteFollowUp(loan.id);
     expect(await api.followUps(), isEmpty);
 
+    await api.createSanction({'sanctioned_on': '2026-12-01', 'applicant': 'Ravi', 'sanction_amount': '5000000', 'disbursement_amount': null});
+    final sanction = (await api.sanctions()).single;
+    expect((sanction.date, sanction.disbursement), (DateTime.utc(2026, 12), null));
+    await api.updateCustomer(id, {'added_on': '2026-10-31'});
+    expect(await api.firstCustomerOn(), DateTime.utc(2026, 10, 31));
+
     await api.createReminder({'customer_id': id, 'description': 'Call', 'amount': null, 'due_at': '2026-01-01T00:00:00Z'});
     var reminder = (await api.reminders(customerId: id)).single;
     expect(reminder.status, ReminderStatus.overdue);

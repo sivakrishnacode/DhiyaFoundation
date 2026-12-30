@@ -1,10 +1,5 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/api.dart';
 import '../../core/files.dart';
@@ -47,9 +42,7 @@ class _ReportsTabState extends ConsumerState<ReportsTab> with AutomaticKeepAlive
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
-    // iPads need to know where the share sheet points.
-    final box = button.findRenderObject() as RenderBox?;
-    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    final origin = shareOrigin(button);
     try {
       final c = widget.customer;
       final name = '${c.code}-${_kind.name}.pdf';
@@ -61,15 +54,7 @@ class _ReportsTabState extends ConsumerState<ReportsTab> with AutomaticKeepAlive
         if (mounted) setState(() => _busy = false);
         return;
       }
-      final XFile file;
-      if (kIsWeb) {
-        file = XFile.fromData(bytes, mimeType: 'application/pdf', name: name);
-      } else {
-        final path = '${(await getTemporaryDirectory()).path}/$name';
-        await File(path).writeAsBytes(bytes, flush: true);
-        file = XFile(path, mimeType: 'application/pdf');
-      }
-      await SharePlus.instance.share(ShareParams(files: [file], subject: '${_kind.title}: ${c.name}', sharePositionOrigin: origin));
+      await shareFiles([(name: name, bytes: bytes)], 'application/pdf', '${_kind.title}: ${c.name}', origin);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(friendlyError(e)), backgroundColor: AppColors.debit));
     }

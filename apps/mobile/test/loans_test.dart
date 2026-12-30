@@ -6,12 +6,14 @@ import 'package:dhiya_ledger/screens/customer/entry_widgets.dart';
 import 'package:dhiya_ledger/screens/customers_screen.dart';
 import 'package:dhiya_ledger/screens/dashboard_screen.dart';
 import 'package:dhiya_ledger/screens/follow_ups_screen.dart';
+import 'package:dhiya_ledger/screens/sanctions_screen.dart';
+import 'package:dhiya_ledger/screens/share_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Customer customer(String name, String createdAt) => Customer.fromJson({
-  'id': name, 'code': 'CUS', 'name': name, 'mobile': '9876543210', 'description': '', 'is_active': true, 'created_at': createdAt,
+Customer customer(String name, String addedOn) => Customer.fromJson({
+  'id': name, 'code': 'CUS', 'name': name, 'mobile': '9876543210', 'description': '', 'is_active': true, 'added_on': addedOn,
   'total_credit': 0, 'total_debit': 0, 'total_received': 0, 'balance': 0,
 });
 
@@ -27,16 +29,24 @@ class FakeApi implements Api {
   @override
   Future<PageOf<Customer>> customers(CustomerQuery q, {int page = 0}) async {
     queries.add(q);
-    return PageOf([customer('Meena', '2026-11-30T19:00:00Z'), customer('Ravi', '2026-11-30T18:00:00Z'), customer('Selvi', '2026-11-02T00:00:00Z')], 3);
+    return PageOf([customer('Meena', '2026-12-01'), customer('Ravi', '2026-11-30'), customer('Selvi', '2026-11-02')], 3);
   }
 
   @override
-  Future<DateTime?> firstCustomerAt() async => DateTime.parse('2026-11-02T00:00:00Z');
+  Future<DateTime?> firstCustomerOn() async => DateTime.utc(2026, 11, 2);
   @override
   Future<List<FollowUpLoan>> followUps() async =>
       [for (final l in loans) FollowUpLoan.fromJson({...l, 'id': 'f1', 'loan_amount': num.parse('${l['loan_amount']}'), 'created_at': '2026-12-01T00:00:00Z'})];
   @override
   Future<void> createFollowUp(Map<String, Object?> values) async => loans.add(values);
+  final sanctionRows = <Map<String, Object?>>[];
+  @override
+  Future<List<Sanction>> sanctions() async => [
+    for (final s in sanctionRows)
+      Sanction.fromJson({...s, 'id': 's1', 'sanction_amount': num.parse('${s['sanction_amount']}'), 'disbursement_amount': num.tryParse('${s['disbursement_amount']}')}),
+  ];
+  @override
+  Future<void> createSanction(Map<String, Object?> values) async => sanctionRows.add(values);
   @override
   Future<void> updateEntry(String id, Map<String, Object?> values) async => updates.add(values);
   @override
@@ -109,6 +119,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Registration'), findsNothing);
     expect(find.text('Payment mode'), findsOneWidget);
+  });
+
+  testWidgets('a sanction is added, listed and can be shared', (tester) async {
+    final api = FakeApi();
+    await show(tester, api, const SanctionsScreen());
+    expect(find.byType(ShareTableButton), findsNothing);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    for (final (i, v) in ['HLC', 'Ravi', 'Meena', 'Meena', 'A-1', '50,00,000', '40,00,000'].indexed) {
+      await tester.enterText(fields.at(i), v);
+    }
+    await tester.tap(find.widgetWithText(FilledButton, 'Add sanction'));
+    await tester.pumpAndSettle();
+    expect((api.sanctionRows.single['applicant'], api.sanctionRows.single['disbursement_amount']), ('Ravi', '4000000'));
+    expect(find.text('Co-applicant: Meena'), findsOneWidget);
+    expect(find.byType(ShareTableButton), findsOneWidget);
+  });
+
+  testWidgets('a long list becomes several pictures', (tester) async {
+    final images = await tester.runAsync(
+      () => TableImage(title: 'T', columns: ['No.', 'Name', 'Amount'], amounts: 1, rows: [for (var i = 0; i < 41; i++) ['$i', 'A long name ' * 6, '₹1']], total: ['', 'Total', '₹41']).render(),
+    );
+    expect(images, hasLength(2));
   });
 
   testWidgets('a follow-up loan is added and shown on the dashboard', (tester) async {

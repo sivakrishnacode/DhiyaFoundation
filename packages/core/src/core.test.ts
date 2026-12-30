@@ -33,7 +33,7 @@ describe('validation', () => {
     expect(entrySchema.safeParse({ ...entry, amount }).success).toBe(false);
   });
   it('normalises mobiles and explains a bad one', () => {
-    const base = { name: 'A', mobile: '98765 43210', description: '', is_active: true };
+    const base = { name: 'A', mobile: '98765 43210', description: '', added_on: '2026-04-01', is_active: true };
     expect(customerSchema.parse(base)).toMatchObject({ mobile: '9876543210' });
     const bad = customerSchema.safeParse({ ...base, mobile: '12' });
     expect(bad.success ? {} : fieldErrors(bad.error)).toEqual({ mobile: 'Enter a valid mobile number' });

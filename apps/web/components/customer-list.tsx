@@ -30,7 +30,7 @@ export function CustomerList() {
     return () => clearTimeout(t);
   }, [text]);
   const list = useQuery({ queryKey: ['customers', q], queryFn: () => getApi().customers(q), placeholderData: keepPreviousData });
-  const first = useQuery({ queryKey: ['customers', 'first'], queryFn: () => getApi().firstCustomerAt() });
+  const first = useQuery({ queryKey: ['customers', 'first'], queryFn: () => getApi().firstCustomerOn() });
   const bill = useMutation({ mutationFn: downloadBill });
   const rows = list.data?.rows ?? [];
 
@@ -62,10 +62,10 @@ export function CustomerList() {
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((c, i) => {
-                const month = monthOf(c.created_at);
+                const month = monthOf(c.added_on);
                 return (
                   <Fragment key={c.id}>
-                    {(i === 0 || monthOf(rows[i - 1]!.created_at) !== month) && (
+                    {(i === 0 || monthOf(rows[i - 1]!.added_on) !== month) && (
                       <tr className="bg-canvas"><th colSpan={5} scope="rowgroup" className="py-1.5 pl-4 pr-2">
                         <span className="flex items-center justify-between gap-3">
                           <span className="font-semibold">{monthName(month)}</span>

@@ -28,7 +28,7 @@ final liveSyncProvider = Provider.autoDispose<void>((ref) {
   }
 
   final channel = db.channel('ledger');
-  for (final table in ['customers', 'transactions', 'reminders', 'follow_up_loans']) {
+  for (final table in ['customers', 'transactions', 'reminders', 'follow_up_loans', 'sanctions']) {
     channel.onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: table, callback: refresh);
   }
   channel.subscribe();
@@ -46,7 +46,8 @@ Api _read(Ref ref) {
 final profileProvider = FutureProvider.autoDispose<Profile>((ref) => _read(ref).profile());
 final dashboardProvider = FutureProvider.autoDispose<Dashboard>((ref) => _read(ref).dashboard());
 final followUpsProvider = FutureProvider.autoDispose<List<FollowUpLoan>>((ref) => _read(ref).followUps());
-final firstCustomerProvider = FutureProvider.autoDispose<DateTime?>((ref) => _read(ref).firstCustomerAt());
+final sanctionsProvider = FutureProvider.autoDispose<List<Sanction>>((ref) => _read(ref).sanctions());
+final firstCustomerProvider = FutureProvider.autoDispose<DateTime?>((ref) => _read(ref).firstCustomerOn());
 final customerProvider = FutureProvider.autoDispose.family<Customer?, String>((ref, id) => _read(ref).customer(id));
 final remindersProvider = FutureProvider.autoDispose.family<List<Reminder>, String?>(
   (ref, customerId) => _read(ref).reminders(customerId: customerId),

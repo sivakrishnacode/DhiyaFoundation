@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { customerSchema, newCustomerSchema, newRequestId, toDateTimeInput, type Customer, type CustomerInput, type NewCustomerInput, type PickedFile } from '@dhiya/core';
+import { customerSchema, newCustomerSchema, newRequestId, toDateInput, toDateTimeInput, type Customer, type CustomerInput, type NewCustomerInput, type PickedFile } from '@dhiya/core';
 import { getApi } from '@/lib/client';
 import { useForm } from '@/lib/use-form';
 import { FileField } from './files';
@@ -34,6 +34,7 @@ function EditCustomer({ customer, onClose }: { customer: Customer; onClose: () =
     <Modal title="Edit customer" onClose={onClose}>
       <form noValidate onSubmit={onSubmit} className="space-y-4">
         <Contact customer={customer} errors={errors} />
+        <TextField label="Date added" name="added_on" type="date" max={toDateInput()} defaultValue={customer.added_on} error={errors.added_on} hint="The customer is listed under this month" />
         <TextArea label="Description (optional)" name="description" defaultValue={customer.description} error={errors.description} maxLength={500} />
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -55,7 +56,8 @@ function AddCustomer({ onClose }: { onClose: () => void }) {
   // What an earlier attempt already saved, so saving again only finishes the rest.
   const saved = useRef<{ customer?: string; entry?: string }>({});
   const save = useMutation({
-    mutationFn: async ({ amount, type, occurred_at, ...details }: NewCustomerInput) => {
+    mutationFn: async ({ amount, type, occurred_at, ...rest }: NewCustomerInput) => {
+      const details = { ...rest, added_on: occurred_at.slice(0, 10) };
       const api = getApi();
       const s = saved.current;
       if (s.customer) await api.updateCustomer(s.customer, details);
@@ -88,7 +90,7 @@ function AddCustomer({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </fieldset>
-        <TextField label="Date and time" name="occurred_at" type="datetime-local" defaultValue={now} error={errors.occurred_at} />
+        <TextField label="Date and time" name="occurred_at" type="datetime-local" defaultValue={now} error={errors.occurred_at} hint="The customer is listed under this month" />
         <FileField files={files} onChange={setFiles} disabled={save.isPending} />
         <TextArea label="Description (optional)" name="description" error={errors.description} maxLength={500} />
         <div className="flex justify-end gap-2 pt-2">

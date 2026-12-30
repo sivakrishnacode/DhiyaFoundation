@@ -20,6 +20,8 @@ export function nextMonth(month: string): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
+/** First day of a month and of the next one, for date columns. */
+export const monthDays = (month: string) => ({ from: `${month}-01`, to: `${nextMonth(month)}-01` });
 /** ISO start (inclusive) and end (exclusive) of a month. */
 export const monthRange = (month: string) => ({ from: startOfDay(`${month}-01`), to: startOfDay(`${nextMonth(month)}-01`) });
 const nameFmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' });

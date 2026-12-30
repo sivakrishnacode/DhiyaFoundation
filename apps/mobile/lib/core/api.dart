@@ -77,10 +77,11 @@ class Api {
       query = query.ilike('search_text', '%${search.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%');
     }
     if (q.month.isNotEmpty) {
-      final range = monthRange(q.month);
-      query = query.gte('created_at', range.from.toIso8601String()).lt('created_at', range.to.toIso8601String());
+      final days = monthDays(q.month);
+      query = query.gte('added_on', days.from).lt('added_on', days.to);
     }
     final res = await query
+        .order('added_on', ascending: false)
         .order('created_at', ascending: false)
         .order('id', ascending: true)
         .range(page * pageSize, (page + 1) * pageSize - 1)
@@ -88,10 +89,10 @@ class Api {
     return PageOf([for (final r in res.data) Customer.fromJson(r)], res.count);
   }
 
-  /// When the first customer was added, or null when there are none.
-  Future<DateTime?> firstCustomerAt() async {
-    final rows = await db.from('customer_balances').select('created_at').order('created_at', ascending: true).limit(1);
-    return rows.isEmpty ? null : DateTime.parse(rows.first['created_at'] as String);
+  /// The date of the first customer, or null when there are none.
+  Future<DateTime?> firstCustomerOn() async {
+    final rows = await db.from('customer_balances').select('added_on').order('added_on', ascending: true).limit(1);
+    return rows.isEmpty ? null : parseDay(rows.first['added_on'] as String);
   }
 
   Future<List<FollowUpLoan>> followUps() async => [
@@ -102,6 +103,15 @@ class Api {
   Future<void> updateFollowUp(String id, Map<String, Object?> values) =>
       db.from('follow_up_loans').update(values).eq('id', id).select('id').single();
   Future<void> deleteFollowUp(String id) => db.from('follow_up_loans').delete().eq('id', id);
+
+  Future<List<Sanction>> sanctions() async => [
+    for (final r in await db.from('sanctions').select().order('sanctioned_on', ascending: false).order('created_at', ascending: false).order('id', ascending: true))
+      Sanction.fromJson(r),
+  ];
+  Future<void> createSanction(Map<String, Object?> values) => db.from('sanctions').insert(values);
+  Future<void> updateSanction(String id, Map<String, Object?> values) =>
+      db.from('sanctions').update(values).eq('id', id).select('id').single();
+  Future<void> deleteSanction(String id) => db.from('sanctions').delete().eq('id', id);
 
   Future<Customer?> customer(String id) async {
     final row = await db.from('customer_balances').select().eq('id', id).maybeSingle();

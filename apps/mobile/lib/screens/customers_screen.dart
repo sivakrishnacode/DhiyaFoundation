@@ -156,7 +156,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
         return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
       }
       final c = page.rows[i];
-      final month = monthOf(c.createdAt);
+      final month = monthOf(c.addedOn);
       final row = Panel(
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -177,7 +177,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
           onTap: () => context.push('/customers/${c.id}?tab=ledger'),
         ),
       );
-      if (i > 0 && monthOf(page.rows[i - 1].createdAt) == month) return row;
+      if (i > 0 && monthOf(page.rows[i - 1].addedOn) == month) return row;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

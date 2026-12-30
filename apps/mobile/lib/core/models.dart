@@ -1,3 +1,5 @@
+import 'format.dart';
+
 double _d(Object? v) => (v as num? ?? 0).toDouble();
 DateTime? _t(Object? v) => v == null ? null : DateTime.parse(v as String);
 
@@ -15,6 +17,9 @@ enum PaymentMode {
 
 enum ReminderStatus { pending, overdue, completed }
 
+/// A date column such as 2026-12-01.
+DateTime _day(Object? v) => parseDay(v as String);
+
 class Customer {
   Customer.fromJson(Map<String, dynamic> j)
     : id = j['id'] as String,
@@ -23,14 +28,16 @@ class Customer {
       mobile = j['mobile'] as String,
       description = j['description'] as String? ?? '',
       isActive = j['is_active'] as bool,
-      createdAt = _t(j['created_at'])!,
+      addedOn = _day(j['added_on']),
       totalCredit = _d(j['total_credit']),
       totalDebit = _d(j['total_debit']),
       totalReceived = _d(j['total_received']),
       balance = _d(j['balance']);
   final String id, code, name, mobile, description;
   final bool isActive;
-  final DateTime createdAt;
+
+  /// Decides the month the customer is listed and billed under.
+  final DateTime addedOn;
   final double totalCredit, totalDebit, totalReceived;
 
   /// debit - credit. Positive: the customer owes you. Negative: paid in advance.
@@ -106,6 +113,24 @@ class FollowUpLoan {
   final String id, customerName, projectName, bank;
   final double amount;
   final DateTime createdAt;
+}
+
+/// A sanctioned loan. It is not linked to a customer or the ledger.
+class Sanction {
+  Sanction.fromJson(Map<String, dynamic> j)
+    : id = j['id'] as String,
+      date = _day(j['sanctioned_on']),
+      reference = j['reference'] as String,
+      applicant = j['applicant'] as String,
+      coApplicant = j['co_applicant'] as String,
+      registrationName = j['registration_name'] as String,
+      flat = j['flat'] as String,
+      amount = _d(j['sanction_amount']),
+      disbursement = j['disbursement_amount'] == null ? null : _d(j['disbursement_amount']);
+  final String id, reference, applicant, coApplicant, registrationName, flat;
+  final DateTime date;
+  final double amount;
+  final double? disbursement;
 }
 
 class Attachment {

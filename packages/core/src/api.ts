@@ -2,10 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { fromDateTimeInput } from './format';
 import { isReplay, isSavedFile } from './errors';
 import type { PickedFile } from './files';
-import { monthRange } from './loans';
-import type { CustomerInput, EntryInput, FollowUpInput, RegistrationInput, ReminderInput } from './schemas';
+import { monthDays, monthRange } from './loans';
+import type { CustomerInput, EntryInput, FollowUpInput, RegistrationInput, ReminderInput, SanctionInput } from './schemas';
 import type {
-  Attachment, AttachmentKind, AuditEntry, BillRow, Customer, DashboardSummary, FollowUpLoan, LedgerEntry, Profile, Reminder, Statement, TxnType,
+  Attachment, AttachmentKind, AuditEntry, BillRow, Customer, DashboardSummary, FollowUpLoan, LedgerEntry, Profile, Reminder, Sanction, Statement, TxnType,
 } from './types';
 
 export const PAGE_SIZE = 20;
@@ -62,16 +62,17 @@ export function createApi(db: SupabaseClient) {
       const search = q.search?.trim().toLowerCase();
       if (search) query = query.ilike('search_text', `%${escapeLike(search)}%`);
       if (q.month) {
-        const { from, to } = monthRange(q.month);
-        query = query.gte('created_at', from).lt('created_at', to);
+        const { from, to } = monthDays(q.month);
+        query = query.gte('added_on', from).lt('added_on', to);
       }
-      const { data, error, count } = await query.order('created_at', { ascending: false }).order('id').range(...page(q.page));
+      const { data, error, count } = await query
+        .order('added_on', { ascending: false }).order('created_at', { ascending: false }).order('id').range(...page(q.page));
       if (error) throw error;
       return { rows: data as Customer[], total: count ?? 0 };
     },
-    /** When the first customer was added, or null when there are none. */
-    firstCustomerAt: async () =>
-      unwrap<{ created_at: string }[]>(await db.from('customer_balances').select('created_at').order('created_at').limit(1))[0]?.created_at ?? null,
+    /** The date of the first customer, or null when there are none. */
+    firstCustomerOn: async () =>
+      unwrap<{ added_on: string }[]>(await db.from('customer_balances').select('added_on').order('added_on').limit(1))[0]?.added_on ?? null,
     loanBill: async (month: string) => {
       const { from, to } = monthRange(month);
       return unwrap<BillRow[]>(await db.rpc('loan_bill', { p_from: from, p_to: to }));
@@ -83,6 +84,14 @@ export function createApi(db: SupabaseClient) {
     updateFollowUp: async (id: string, input: FollowUpInput) =>
       void unwrap(await db.from('follow_up_loans').update(input).eq('id', id).select('id').single()),
     deleteFollowUp: async (id: string) => void unwrap(await db.from('follow_up_loans').delete().eq('id', id)),
+
+    sanctions: async () =>
+      unwrap<Sanction[]>(await db.from('sanctions').select('*')
+        .order('sanctioned_on', { ascending: false }).order('created_at', { ascending: false }).order('id')),
+    createSanction: async (input: SanctionInput) => void unwrap(await db.from('sanctions').insert(input)),
+    updateSanction: async (id: string, input: SanctionInput) =>
+      void unwrap(await db.from('sanctions').update(input).eq('id', id).select('id').single()),
+    deleteSanction: async (id: string) => void unwrap(await db.from('sanctions').delete().eq('id', id)),
 
     customer: async (id: string) =>
       unwrap<Customer | null>(await db.from('customer_balances').select('*').eq('id', id).maybeSingle()),
