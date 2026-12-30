@@ -126,10 +126,13 @@ class _FileFieldState extends State<FileField> {
 /// Saved photos and PDFs of a customer, or of one entry: add, open, download and delete.
 /// The other kinds hold photos only.
 class AttachmentsPanel extends ConsumerStatefulWidget {
-  const AttachmentsPanel(this.customerId, {super.key, this.entryId, this.kind = AttachmentKind.file});
+  const AttachmentsPanel(this.customerId, {super.key, this.entryId, this.kind = AttachmentKind.file, this.framed = true});
   final String customerId;
   final String? entryId;
   final AttachmentKind kind;
+
+  /// False when it already sits inside a panel.
+  final bool framed;
   @override
   ConsumerState<AttachmentsPanel> createState() => _AttachmentsPanelState();
 }
@@ -209,64 +212,59 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
   Widget build(BuildContext context) {
     final files = ref.watch(attachmentsProvider((customerId: widget.customerId, entryId: widget.entryId, kind: widget.kind)));
     final photosOnly = widget.kind != AttachmentKind.file, single = widget.kind == AttachmentKind.registration;
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          if (!single || (files.value?.isEmpty ?? true))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: AddFileButtons(onPicked: _add, enabled: !_busy && (!single || files.hasValue), photosOnly: photosOnly, single: single),
-            ),
-          if (_message case final message?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(message, style: TextStyle(color: _failed ? AppColors.debit : AppColors.credit)),
-              ),
-            ),
-          AsyncView(
-            files,
-            skeletonRows: 1,
-            builder: (rows) => rows.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: Text(
-                      single
-                          ? 'No photo yet.'
-                          : photosOnly
-                          ? 'No photos yet.'
-                          : 'No photos or PDFs yet.',
-                      style: const TextStyle(color: AppColors.muted),
-                    ),
-                  )
-                : Column(
-                    children: [
-                      for (final a in rows)
-                        ListTile(
-                          leading: Icon(a.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: a.isPdf ? AppColors.debit : AppColors.brand),
-                          title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(formatDateTime(a.createdAt)),
-                          onTap: _busy ? null : () => _open(a),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Download ${a.name}',
-                                icon: const Icon(Icons.download_outlined),
-                                onPressed: _busy ? null : () => _download(a),
-                              ),
-                              IconButton(tooltip: 'Delete ${a.name}', icon: const Icon(Icons.delete_outline), onPressed: _busy ? null : () => _delete(a)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_busy) const LinearProgressIndicator(),
+        if (!single || (files.value?.isEmpty ?? true))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: AddFileButtons(onPicked: _add, enabled: !_busy && (!single || files.hasValue), photosOnly: photosOnly, single: single),
           ),
-        ],
-      ),
+        if (_message case final message?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(message, style: TextStyle(color: _failed ? AppColors.debit : AppColors.credit)),
+            ),
+          ),
+        AsyncView(
+          files,
+          skeletonRows: 1,
+          builder: (rows) => rows.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Text(
+                    single
+                        ? 'No photo yet.'
+                        : photosOnly
+                        ? 'No photos yet.'
+                        : 'No photos or PDFs yet.',
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final a in rows)
+                      ListTile(
+                        leading: Icon(a.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: a.isPdf ? AppColors.debit : AppColors.brand),
+                        title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(formatDateTime(a.createdAt)),
+                        onTap: _busy ? null : () => _open(a),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(tooltip: 'Download ${a.name}', icon: const Icon(Icons.download_outlined), onPressed: _busy ? null : () => _download(a)),
+                            IconButton(tooltip: 'Delete ${a.name}', icon: const Icon(Icons.delete_outline), onPressed: _busy ? null : () => _delete(a)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
     );
+    return widget.framed ? Panel(child: content) : content;
   }
 }

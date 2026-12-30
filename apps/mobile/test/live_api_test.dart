@@ -65,8 +65,8 @@ void main() {
     expect((statement.closing, statement.received, statement.entries.length), (1500, 500, 2));
     expect((await api.dashboard()).outstanding, 1500);
 
-    await api.updateEntry(entry.id, {'registration_name_1': 'Anbu', 'registration_name_2': 'Meena'});
-    expect((await api.entries(q(type: 'debit'))).rows.single.registrationName2, 'Meena');
+    await api.updateCustomer(id, {'registration_name_1': 'Anbu', 'registration_name_2': 'Meena'});
+    expect((await api.customer(id))!.registrationName2, 'Meena');
     await api.createFollowUp({'customer_name': 'Kumar', 'project_name': 'Green Park', 'loan_amount': '4500000', 'bank': 'SBI'});
     final loan = (await api.followUps()).single;
     await api.updateFollowUp(loan.id, {'bank': 'HDFC'});

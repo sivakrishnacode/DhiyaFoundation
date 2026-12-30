@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../core/api.dart';
 import '../../core/files.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
@@ -130,84 +129,6 @@ Future<void> openEntry(BuildContext context, LedgerEntry e) => showForm<void>(
   child: _EntryDetails(e, host: context),
 );
 
-/// The two registration names of a loan, saved with their own button.
-class _RegistrationNames extends ConsumerStatefulWidget {
-  const _RegistrationNames(this.entry);
-  final LedgerEntry entry;
-  @override
-  ConsumerState<_RegistrationNames> createState() => _RegistrationNamesState();
-}
-
-class _RegistrationNamesState extends ConsumerState<_RegistrationNames> {
-  late final _one = TextEditingController(text: widget.entry.registrationName1);
-  late final _two = TextEditingController(text: widget.entry.registrationName2);
-  bool _busy = false, _failed = false;
-
-  /// Shown here, because a snack bar would be hidden behind the open sheet.
-  String? _message;
-
-  @override
-  void dispose() {
-    _one.dispose();
-    _two.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    final revision = ref.read(revisionProvider.notifier);
-    String message;
-    var failed = false;
-    try {
-      await ref.read(apiProvider).updateEntry(widget.entry.id, {
-        'registration_name_1': _one.text.trim(),
-        'registration_name_2': _two.text.trim(),
-      });
-      revision.bump();
-      message = 'Names saved';
-    } catch (e) {
-      message = friendlyError(e);
-      failed = true;
-    }
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _failed = failed;
-      _message = message;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (label, controller) in [('Name 1', _one), ('Name 2', _two)])
-        LabeledField(
-          label,
-          child: TextField(
-            controller: controller,
-            maxLength: 100,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(counterText: ''),
-          ),
-        ),
-      OutlinedButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Save names')),
-      if (_message case final message?)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(message, style: TextStyle(color: _failed ? AppColors.debit : AppColors.credit)),
-          ),
-        ),
-      const SizedBox(height: 12),
-    ],
-  );
-}
-
 class _EntryDetails extends ConsumerWidget {
   const _EntryDetails(this.e, {required this.host});
   final LedgerEntry e;
@@ -223,7 +144,7 @@ class _EntryDetails extends ConsumerWidget {
       const SizedBox(height: 10),
       for (final (label, value) in [
         ('Date and time', formatDateTime(e.occurredAt)),
-        // Only credits recorded before these fields were removed show them. Loans have registration details instead.
+        // Only credits recorded before these fields were removed show them.
         if (e.isCredit && e.mode != null) ('Payment mode', e.mode!.label),
         if (e.isCredit && e.reference != null) ('Reference / UTR', e.reference!),
         ('Description', e.notes.isEmpty ? '-' : e.notes),
@@ -243,18 +164,6 @@ class _EntryDetails extends ConsumerWidget {
         const Divider(),
       ],
       const SizedBox(height: 14),
-      if (!e.isCredit) ...[
-        const Text('Registration', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 10),
-        _RegistrationNames(e),
-        AttachmentsPanel(e.customerId, entryId: e.id, kind: AttachmentKind.registration),
-        const Divider(),
-        const SizedBox(height: 14),
-        const Text('Register value', style: TextStyle(fontWeight: FontWeight.w600)),
-        AttachmentsPanel(e.customerId, entryId: e.id, kind: AttachmentKind.registerValue),
-        const Divider(),
-        const SizedBox(height: 14),
-      ],
       const Text('Photos and PDFs', style: TextStyle(fontWeight: FontWeight.w600)),
       AttachmentsPanel(e.customerId, entryId: e.id),
       const Divider(),

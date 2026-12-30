@@ -99,6 +99,8 @@ export function createApi(db: SupabaseClient) {
       unwrap<{ id: string }>(await db.from('customers').insert(input).select('id').single()),
     updateCustomer: async (id: string, input: Partial<CustomerInput>) =>
       void unwrap(await db.from('customers').update(input).eq('id', id).select('id').single()),
+    updateRegistration: async (id: string, input: RegistrationInput) =>
+      void unwrap(await db.from('customers').update(input).eq('id', id).select('id').single()),
     deleteCustomer: async (id: string) => void unwrap(await db.rpc('delete_customer', { p_id: id })),
 
     async entries(q: EntryQuery): Promise<Page<LedgerEntry>> {
@@ -126,14 +128,12 @@ export function createApi(db: SupabaseClient) {
     updateEntry: async (id: string, input: EntryInput) =>
       void unwrap(await db.from('transactions')
         .update({ ...input, occurred_at: fromDateTimeInput(input.occurred_at) }).eq('id', id).select('id').single()),
-    updateRegistration: async (id: string, input: RegistrationInput) =>
-      void unwrap(await db.from('transactions').update(input).eq('id', id).select('id').single()),
     deleteEntry: async (id: string) => void unwrap(await db.rpc('delete_transaction', { p_id: id })),
 
-    /** All files of a customer, or those of one entry and kind. */
+    /** Files of one kind: all those of a customer, or only those of one entry. */
     async attachments(customerId: string, entryId?: string, kind: AttachmentKind = 'file'): Promise<Attachment[]> {
-      let query = db.from('attachments').select('id,customer_id,transaction_id,kind,name,mime_type,created_at').eq('customer_id', customerId);
-      if (entryId) query = query.eq('transaction_id', entryId).eq('kind', kind);
+      let query = db.from('attachments').select('id,customer_id,transaction_id,kind,name,mime_type,created_at').eq('customer_id', customerId).eq('kind', kind);
+      if (entryId) query = query.eq('transaction_id', entryId);
       return unwrap<Attachment[]>(await query.order('created_at', { ascending: false }));
     },
     /** Safe to repeat: a file or row that an earlier attempt saved counts as success. */

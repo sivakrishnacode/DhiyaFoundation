@@ -29,11 +29,13 @@ class Customer {
       description = j['description'] as String? ?? '',
       isActive = j['is_active'] as bool,
       addedOn = _day(j['added_on']),
+      registrationName1 = j['registration_name_1'] as String? ?? '',
+      registrationName2 = j['registration_name_2'] as String? ?? '',
       totalCredit = _d(j['total_credit']),
       totalDebit = _d(j['total_debit']),
       totalReceived = _d(j['total_received']),
       balance = _d(j['balance']);
-  final String id, code, name, mobile, description;
+  final String id, code, name, mobile, description, registrationName1, registrationName2;
   final bool isActive;
 
   /// Decides the month the customer is listed and billed under.
@@ -56,10 +58,8 @@ class LedgerEntry {
       mode = PaymentMode.parse(j['payment_mode']),
       reference = j['reference'] as String?,
       notes = j['notes'] as String,
-      registrationName1 = j['registration_name_1'] as String? ?? '',
-      registrationName2 = j['registration_name_2'] as String? ?? '',
       runningBalance = _d(j['running_balance']);
-  final String id, customerId, notes, registrationName1, registrationName2;
+  final String id, customerId, notes;
   final bool isCredit, isPayment;
   final double amount, runningBalance;
   final DateTime occurredAt;
@@ -91,7 +91,7 @@ class Reminder {
   bool get isDone => status == ReminderStatus.completed;
 }
 
-/// [registration] is one photo per entry; [registerValue] can be many.
+/// [registration] is one photo per customer; [registerValue] can be many.
 enum AttachmentKind {
   file('file'),
   registration('registration'),

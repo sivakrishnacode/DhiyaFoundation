@@ -52,7 +52,7 @@ final customerProvider = FutureProvider.autoDispose.family<Customer?, String>((r
 final remindersProvider = FutureProvider.autoDispose.family<List<Reminder>, String?>(
   (ref, customerId) => _read(ref).reminders(customerId: customerId),
 );
-/// All files of a customer, or those of one entry and kind.
+/// Files of one kind: all those of a customer, or only those of one entry.
 final attachmentsProvider = FutureProvider.autoDispose
     .family<List<Attachment>, ({String customerId, String? entryId, AttachmentKind kind})>(
       (ref, q) => _read(ref).attachments(q.customerId, entryId: q.entryId, kind: q.kind),

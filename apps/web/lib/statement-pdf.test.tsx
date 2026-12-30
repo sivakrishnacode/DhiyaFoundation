@@ -6,10 +6,10 @@ import { renderStatement } from './statement-pdf';
 const entry = (i: number): LedgerEntry => ({
   id: String(i), customer_id: 'c', type: i % 3 ? 'debit' : 'credit', source: i % 3 ? 'entry' : 'payment', amount: 100 + i,
   occurred_at: new Date(Date.UTC(2026, 3, 1 + i)).toISOString(), payment_mode: i % 3 ? null : 'upi', reference: i % 3 ? null : `UTR${i}`,
-  notes: i === 1 ? 'அரிசி மூட்டை' : '', created_at: '', updated_at: '', registration_name_1: '', registration_name_2: '', running_balance: i,
+  notes: i === 1 ? 'அரிசி மூட்டை' : '', created_at: '', updated_at: '', running_balance: i,
 });
 const data: Statement = {
-  customer: { id: 'c', code: 'CUS-0001', name: 'மீனா Meena', mobile: '9876543210', description: '', is_active: true, added_on: '2026-04-01', created_at: '', updated_at: '', total_credit: 0, total_debit: 0, total_received: 0, balance: 0, last_transaction_at: null },
+  customer: { id: 'c', code: 'CUS-0001', name: 'மீனா Meena', mobile: '9876543210', description: '', is_active: true, added_on: '2026-04-01', registration_name_1: '', registration_name_2: '', created_at: '', updated_at: '', total_credit: 0, total_debit: 0, total_received: 0, balance: 0, last_transaction_at: null },
   business: { name: 'Sri Stores', phone: null }, from: null, to: null,
   opening_balance: 0, total_debit: 123456.5, total_credit: 100, total_received: 100, closing_balance: 123356.5,
   entries: Array.from({ length: 80 }, (_, i) => entry(i)),

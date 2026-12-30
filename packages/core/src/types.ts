@@ -12,6 +12,8 @@ export interface Customer {
   is_active: boolean;
   /** YYYY-MM-DD: decides the month the customer is listed and billed under. */
   added_on: string;
+  registration_name_1: string;
+  registration_name_2: string;
   created_at: string;
   updated_at: string;
   total_credit: number;
@@ -35,11 +37,9 @@ export interface LedgerEntry {
   created_at: string;
   updated_at: string;
   running_balance: number;
-  registration_name_1: string;
-  registration_name_2: string;
 }
 
-/** 'registration' is one photo per entry; 'register_value' can be many. */
+/** 'registration' is one photo per customer; 'register_value' can be many. */
 export type AttachmentKind = 'file' | 'registration' | 'register_value';
 
 export interface Attachment {

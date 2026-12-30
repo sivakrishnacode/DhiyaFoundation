@@ -25,7 +25,7 @@ String friendlyError(Object e) {
   if (e is AppException) return e.message;
   if (_isDuplicate(e, 'customers_owner_mobile_key')) return 'Another customer already uses this mobile number.';
   if (_isDuplicate(e, 'transactions_reference_key')) return 'This reference / UTR number is already recorded.';
-  if (_isDuplicate(e, 'attachments_registration_key')) return 'This entry already has a registration photo. Delete it first.';
+  if (_isDuplicate(e, 'attachments_registration_key')) return 'This customer already has a registration photo. Delete it first.';
   if (e is PostgrestException) {
     return switch (e.code) {
       '23514' => 'Some details are not valid. Check them and try again.',
@@ -170,8 +170,8 @@ class Api {
   String _path(String customerId, String id) => '${db.auth.currentUser!.id}/$customerId/$id';
 
   Future<List<Attachment>> attachments(String customerId, {String? entryId, AttachmentKind kind = AttachmentKind.file}) async {
-    var query = db.from('attachments').select().eq('customer_id', customerId);
-    if (entryId != null) query = query.eq('transaction_id', entryId).eq('kind', kind.value);
+    var query = db.from('attachments').select().eq('customer_id', customerId).eq('kind', kind.value);
+    if (entryId != null) query = query.eq('transaction_id', entryId);
     return [for (final r in await query.order('created_at', ascending: false)) Attachment.fromJson(r)];
   }
 
